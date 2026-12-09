@@ -19,9 +19,7 @@ struct MenuBarPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 9) {
-                Image(systemName: "waveform")
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(.tint)
+                MockingbirdBrandMark(size: 34)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Mockingbird")
                         .font(.headline)
