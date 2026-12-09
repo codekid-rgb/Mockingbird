@@ -71,6 +71,20 @@ struct SessionStore {
         return try? decoder.decode(TranscriptDocument.self, from: data)
     }
 
+    func liveTranscriptURL(for session: LectureSession) -> URL {
+        directory(for: session).appendingPathComponent("live-transcript.txt")
+    }
+
+    func writeLiveTranscript(_ transcript: String, for session: LectureSession) throws {
+        let directory = directory(for: session)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try transcript.write(to: liveTranscriptURL(for: session), atomically: true, encoding: .utf8)
+    }
+
+    func loadLiveTranscript(for session: LectureSession) -> String? {
+        try? String(contentsOf: liveTranscriptURL(for: session), encoding: .utf8)
+    }
+
     func transcriptURL(for session: LectureSession) -> URL {
         directory(for: session).appendingPathComponent("transcript.md")
     }
