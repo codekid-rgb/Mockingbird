@@ -127,6 +127,8 @@ private enum SourceUpdateBuilder {
         try? FileManager.default.removeItem(at: scratch)
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
         try run("/usr/bin/xcrun", ["swift", "build", "--package-path", checkout.path, "--scratch-path", scratch.path, "--configuration", "release"])
+        let binPath = try output("/usr/bin/xcrun", ["swift", "build", "--show-bin-path", "--package-path", checkout.path, "--scratch-path", scratch.path, "--configuration", "release"])
+        let binary = URL(fileURLWithPath: binPath).appendingPathComponent("Mockingbird")
 
         let stagedRoot = root.appendingPathComponent("Staged", isDirectory: true)
         try FileManager.default.createDirectory(at: stagedRoot, withIntermediateDirectories: true)
@@ -134,10 +136,6 @@ private enum SourceUpdateBuilder {
         try? FileManager.default.removeItem(at: app)
         try FileManager.default.createDirectory(at: app.appendingPathComponent("Contents/MacOS"), withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: app.appendingPathComponent("Contents/Resources"), withIntermediateDirectories: true)
-        let executable = scratch.appendingPathComponent("artifacts").appendingPathComponent("release").appendingPathComponent("Mockingbird")
-        // SwiftPM's standard build output is under the scratch directory.
-        let builtExecutable = scratch.appendingPathComponent("release/Mockingbird")
-        let binary = FileManager.default.fileExists(atPath: executable.path) ? executable : builtExecutable
         guard FileManager.default.fileExists(atPath: binary.path) else {
             throw UpdateBuildError.message("Swift build succeeded but its Mockingbird executable was not found.")
         }
