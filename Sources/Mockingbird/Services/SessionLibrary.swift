@@ -34,6 +34,14 @@ final class SessionLibrary: ObservableObject {
         refresh()
     }
 
+    func delete(_ session: LectureSession) throws {
+        guard let store else { throw LibraryError.storageUnavailable }
+        try store.delete(session)
+        transcriptCache[session.id] = nil
+        notesCache[session.id] = nil
+        refresh()
+    }
+
     func notes(for session: LectureSession) -> String {
         if let cached = notesCache[session.id] { return cached }
         let loaded = store?.loadNotes(for: session) ?? ""
