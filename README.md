@@ -2,6 +2,10 @@
 
 A local-first macOS class companion. Mockingbird records permitted classes, transcribes speech on-device, organizes editable Markdown notes, and makes past classes searchable.
 
+## Branding
+
+Mockingbird uses a vintage-inspired bird badge in the library, menu-bar panel, and menu-bar label. The app sets its Dock icon from the same SwiftUI mark at launch. The visual direction is a restrained navy, sky-blue, and warm-cream recording-studio emblem.
+
 ## Current features
 
 - Native SwiftUI macOS app with a menu-bar capture panel and persistent red recording indicator.
