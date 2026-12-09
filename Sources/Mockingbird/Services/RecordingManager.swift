@@ -93,6 +93,7 @@ final class RecordingManager: ObservableObject {
             )
             isRecording = true
             errorMessage = nil
+            transcriptionMessage = nil
         } catch {
             engine.inputNode.removeTap(onBus: 0)
             audioFile = nil
@@ -105,6 +106,7 @@ final class RecordingManager: ObservableObject {
         engine.stop()
         engine.inputNode.removeTap(onBus: 0)
         audioFile = nil
+
         let writeFailure = audioWriteMonitor?.failureDescription
         audioWriteMonitor = nil
         if let sleepAssertion {
@@ -119,21 +121,73 @@ final class RecordingManager: ObservableObject {
         } catch {
             errorMessage = "Audio was captured, but session metadata could not be finalized: \(error.localizedDescription)"
         }
+
         currentSession = nil
         isRecording = false
+
         if let writeFailure {
             errorMessage = "Recording stopped because audio could not be written: \(writeFailure)"
+        } else {
+            Task { await transcribe(session) }
         }
     }
 
+    func prepareSpeechAssets() {
+        guard !isPreparingSpeechAssets, !isTranscribing else { return }
+        isPreparingSpeechAssets = true
+        transcriptionMessage = "Preparing Apple's on-device speech model…"
+        Task {
+            do {
+                try await transcriptionService.prepare()
+                speechAssetsReady = true
+                transcriptionMessage = "Speech recognition is ready. The required model assets are installed for offline use."
+            } catch {
+                transcriptionMessage = "Could not prepare speech recognition: \(error.localizedDescription)"
+            }
+            isPreparingSpeechAssets = false
+        }
+    }
+
+    private func transcribe(_ session: LectureSession) async {
+        guard let store else {
+            transcriptionMessage = "Audio is saved, but local session storage is unavailable for transcription."
+            return
+        }
+
+        isTranscribing = true
+        transcriptionMessage = "Transcribing saved audio on this Mac…"
+        do {
+            let transcript = try await transcriptionService.transcribe(
+                audioURL: store.audioURL(for: session),
+                sessionID: session.id
+            )
+            try store.writeTranscript(transcript, for: session)
+            speechAssetsReady = true
+            transcriptionMessage = "Transcript saved beside the recording as transcript.md and transcript.json."
+        } catch {
+            transcriptionMessage = "Transcription failed. The original audio is preserved. \(error.localizedDescription)"
+        }
+        isTranscribing = false
+    }
+
     func recoverInterruptedSessions() {
-        guard !isRecording else { return }
-        // A session left in the recording state means the app did not finalize it.
-        // Its CAF audio file is retained for future recovery/transcription workflows.
-        guard let store else { return }
-        for var session in store.loadAll() where session.state == .recording {
+        guard !isRecording, let store else { return }
+        let existing = store.loadAll()
+        for var session in existing where session.state == .recording {
             session.state = .interrupted
             try? store.write(session)
+        }
+
+        let recoverable = store.loadAll().filter { session in
+            session.state == .interrupted &&
+            FileManager.default.fileExists(atPath: store.audioURL(for: session).path) &&
+            !FileManager.default.fileExists(atPath: store.transcriptURL(for: session).path)
+        }
+        guard !recoverable.isEmpty else { return }
+        Task {
+            for session in recoverable {
+                await transcribe(session)
+            }
         }
     }
 
