@@ -55,7 +55,7 @@ final class RecordingManager: ObservableObject {
                 Task { @MainActor in
                     guard let self else { return }
                     if granted {
-                        self.beginCapture(store: store, title: title, subject: subject)
+                        self.authorizeLiveSpeechAndBeginCapture(store: store, title: title, subject: subject)
                     } else {
                         self.errorMessage = "Microphone access was not granted. Enable it in System Settings."
                     }
