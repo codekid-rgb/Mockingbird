@@ -23,16 +23,26 @@ struct MainWindow: View {
     var body: some View {
         NavigationSplitView {
             List(selection: $selectedSessionID) {
-                ForEach(Array(Set(filteredSessions.map(\.subject))).sorted(), id: \.self) { subjectName in
-                    Section(subjectName) {
-                        ForEach(filteredSessions.filter { $0.subject == subjectName }) { session in
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(session.title).lineLimit(1)
-                                Text(session.startedAt.formatted(date: .abbreviated, time: .shortened))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                if filteredSessions.isEmpty {
+                    ContentUnavailableView(
+                        searchText.isEmpty ? "No lectures yet" : "No matching lectures",
+                        systemImage: searchText.isEmpty ? "waveform" : "magnifyingglass",
+                        description: Text(searchText.isEmpty
+                            ? "Start a recording and it will appear here."
+                            : "Try another title, subject, or phrase from a transcript.")
+                    )
+                } else {
+                    ForEach(Array(Set(filteredSessions.map(\.subject))).sorted(), id: \.self) { subjectName in
+                        Section(subjectName) {
+                            ForEach(filteredSessions.filter { $0.subject == subjectName }) { session in
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(session.title).lineLimit(1)
+                                    Text(session.startedAt.formatted(date: .abbreviated, time: .shortened))
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                .tag(session.id)
                             }
-                            .tag(session.id)
                         }
                     }
                 }
