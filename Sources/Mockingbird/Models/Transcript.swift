@@ -27,6 +27,14 @@ struct TranscriptDocument: Codable {
         segments.map(\.text).joined(separator: " ")
     }
 
+    var json: String? {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        guard let data = try? encoder.encode(self) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
     var markdown: String {
         let formatter = ISO8601DateFormatter()
         let rows = segments.map { segment in
