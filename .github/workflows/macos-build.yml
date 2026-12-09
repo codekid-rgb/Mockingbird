@@ -13,10 +13,13 @@ jobs:
     runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
-      - name: Show Xcode and Swift versions
+      - name: Select the installed Xcode toolchain
         run: |
+          sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer
+          echo "Active developer directory: $(xcode-select --print-path)"
           sw_vers
           xcodebuild -version
+          xcrun --find swift
           swift --version
       - name: Resolve package
         run: swift package resolve
