@@ -56,7 +56,7 @@ final class SessionStoreTests: XCTestCase {
     }
     func testTranscriptSpeakerLabelsRoundTrip() throws {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("MockingbirdTests-\\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("MockingbirdTests-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
 
         let store = try SessionStore(rootURL: root)
@@ -104,12 +104,12 @@ final class SessionStoreTests: XCTestCase {
 
     func testSummaryMarkdownRoundTrip() throws {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("MockingbirdTests-\\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("MockingbirdTests-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
 
         let store = try SessionStore(rootURL: root)
         let session = LectureSession(title: "Thermodynamics", state: .completed)
-        let summary = "# Overview\\n\\nEnergy is conserved."
+        let summary = "# Overview\n\nEnergy is conserved."
         try store.writeSummary(summary, for: session)
         XCTAssertEqual(store.loadSummary(for: session), summary)
     }
