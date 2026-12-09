@@ -825,9 +825,9 @@ struct MainWindow: View {
                 .frame(width: 42, height: 42)
                 .background(.quaternary, in: RoundedRectangle(cornerRadius: 11))
             VStack(alignment: .leading, spacing: 3) {
-                Text(recorder.isTranscribing ? "Creating transcript…" : "No transcript yet")
+                Text(recorder.isDiarizing ? "Identifying speakers…" : recorder.isTranscribing ? "Creating transcript…" : "No transcript yet")
                     .font(.subheadline.weight(.semibold))
-                Text(recorder.transcriptionMessage ?? "The original audio remains available. Prepare speech recognition or retry transcription.")
+                Text(recorder.diarizationMessage ?? recorder.transcriptionMessage ?? "The original audio remains available. Prepare speech recognition or retry transcription.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -901,6 +901,13 @@ struct MainWindow: View {
                         Label("Export", systemImage: "square.and.arrow.up")
                     }
                 }
+            }
+            if recorder.isDiarizing {
+                Label("Automatically identifying speakers with the on-device model…", systemImage: "person.2")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else if let diarizationMessage = recorder.diarizationMessage {
+                Text(diarizationMessage).font(.caption).foregroundStyle(.secondary)
             }
             if let transcript = library.transcript(for: session) {
                 HStack {
