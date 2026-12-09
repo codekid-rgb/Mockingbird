@@ -14,7 +14,7 @@ let package = Package(
         .executableTarget(
             name: "Mockingbird",
             dependencies: [
-                .product(name: "FluidAudio", package: "FluidAudio")
+                .product(name: "FluidAudio", package: "fluidaudio")
             ],
             path: "Sources/Mockingbird"
         ),
