@@ -75,6 +75,20 @@ struct SessionStore {
         directory(for: session).appendingPathComponent("transcript.md")
     }
 
+    func summaryURL(for session: LectureSession) -> URL {
+        directory(for: session).appendingPathComponent("summary.md")
+    }
+
+    func writeSummary(_ summary: String, for session: LectureSession) throws {
+        let directory = directory(for: session)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try summary.write(to: summaryURL(for: session), atomically: true, encoding: .utf8)
+    }
+
+    func loadSummary(for session: LectureSession) -> String? {
+        try? String(contentsOf: summaryURL(for: session), encoding: .utf8)
+    }
+
     func loadAll() -> [LectureSession] {
         guard let folders = try? FileManager.default.contentsOfDirectory(
             at: rootURL, includingPropertiesForKeys: [.isDirectoryKey]
