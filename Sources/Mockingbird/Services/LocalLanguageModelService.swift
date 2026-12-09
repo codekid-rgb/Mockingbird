@@ -9,24 +9,66 @@ struct LocalLanguageModelService {
 
         var errorDescription: String? {
             switch self {
-            case .invalidEndpoint:
-                return "Enter a valid OpenAI-compatible model server URL, such as http://127.0.0.1:8081."
-            case .invalidResponse:
-                return "The local model returned an unexpected response."
-            case .server(let message):
-                return "Local model error: \(message)"
-            case .emptyResponse:
-                return "The local model returned an empty answer."
+            case .invalidEndpoint: return "Enter a valid local model server URL, such as http://127.0.0.1:11434."
+            case .invalidResponse: return "The local model returned an unexpected response."
+            case .server(let message): return "Local model error: \(message)"
+            case .emptyResponse: return "The local model returned an empty answer."
             }
         }
     }
 
+    struct OllamaInventory {
+        let installedModels: [String]
+        let loadedModels: [String]
+    }
+
     var endpoint: String {
-        UserDefaults.standard.string(forKey: "localLLMEndpoint") ?? "http://127.0.0.1:8081"
+        UserDefaults.standard.string(forKey: "localLLMEndpoint") ?? "http://127.0.0.1:11434"
     }
 
     var model: String {
-        UserDefaults.standard.string(forKey: "localLLMModel") ?? "local-model"
+        UserDefaults.standard.string(forKey: "localLLMModel") ?? "qwen3.5:4b"
+    }
+
+    /// Reads Ollama's installed and currently loaded model lists.
+    func ollamaInventory() async throws -> OllamaInventory {
+        guard let baseURL = URL(string: endpoint),
+              ["http", "https"].contains(baseURL.scheme?.lowercased() ?? ""),
+              baseURL.host != nil else {
+            throw ModelError.invalidEndpoint
+        }
+
+        async let tagsData = getOllamaEndpoint(baseURL: baseURL, path: "api/tags")
+        async let runningData = getOllamaEndpoint(baseURL: baseURL, path: "api/ps")
+        let (tags, running) = try await (tagsData, runningData)
+
+        guard let tagsObject = try JSONSerialization.jsonObject(with: tags) as? [String: Any],
+              let tagModels = tagsObject["models"] as? [[String: Any]],
+              let runningObject = try JSONSerialization.jsonObject(with: running) as? [String: Any],
+              let runningModels = runningObject["models"] as? [[String: Any]] else {
+            throw ModelError.invalidResponse
+        }
+
+        func name(_ object: [String: Any]) -> String? {
+            (object["name"] as? String) ?? (object["model"] as? String)
+        }
+        return OllamaInventory(
+            installedModels: tagModels.compactMap(name).sorted(),
+            loadedModels: runningModels.compactMap(name)
+        )
+    }
+
+    private func getOllamaEndpoint(baseURL: URL, path: String) async throws -> Data {
+        let url = path.split(separator: "/").reduce(baseURL) { $0.appendingPathComponent(String($1)) }
+        var request = URLRequest(url: url)
+        request.httpMethod = "GET"
+        request.timeoutInterval = 12
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw ModelError.invalidResponse }
+        guard (200..<300).contains(http.statusCode) else {
+            throw ModelError.server(String(data: data, encoding: .utf8) ?? "HTTP \(http.statusCode)")
+        }
+        return data
     }
 
     func generate(system: String, prompt: String) async throws -> String {
@@ -51,12 +93,9 @@ struct LocalLanguageModelService {
         ])
 
         let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse else {
-            throw ModelError.invalidResponse
-        }
+        guard let http = response as? HTTPURLResponse else { throw ModelError.invalidResponse }
         guard (200..<300).contains(http.statusCode) else {
-            let body = String(data: data, encoding: .utf8) ?? "HTTP \(http.statusCode)"
-            throw ModelError.server(body)
+            throw ModelError.server(String(data: data, encoding: .utf8) ?? "HTTP \(http.statusCode)")
         }
         guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let choices = object["choices"] as? [[String: Any]],
@@ -76,31 +115,26 @@ struct LocalLanguageModelService {
         let chunks = stride(from: 0, to: characters.count, by: chunkSize).map { start in
             String(characters[start..<min(start + chunkSize, characters.count)])
         }
-        let summaryInstructions = """
+        let instructions = """
         You are a careful study assistant. Summarize only what the supplied class transcript supports.
         Do not invent facts, fill gaps, or present uncertain transcription as certain. Preserve important
         technical terms. Organize the result into: Overview, Key concepts, Important details, Questions to review.
         Mark unclear or possibly mis-transcribed material for human review.
         """
         if chunks.count <= 1 {
-            return try await generate(
-                system: summaryInstructions,
-                prompt: "Class: \(title)\nSubject: \(subject)\n\nTRANSCRIPT:\n\(transcript)"
-            )
+            return try await generate(system: instructions,
+                prompt: "Class: \(title)\nSubject: \(subject)\n\nTRANSCRIPT:\n\(transcript)")
         }
-
-        var partialSummaries: [String] = []
+        var partials: [String] = []
         for (index, chunk) in chunks.enumerated() {
             let partial = try await generate(
                 system: "Create concise, evidence-faithful study notes from this excerpt. Preserve key terms, details, and uncertainty. Do not add facts.",
                 prompt: "Class: \(title)\nSubject: \(subject)\nExcerpt \(index + 1) of \(chunks.count):\n\(chunk)"
             )
-            partialSummaries.append("EXCERPT \(index + 1):\n\(partial)")
+            partials.append("EXCERPT \(index + 1):\n\(partial)")
         }
-        return try await generate(
-            system: summaryInstructions,
-            prompt: "Synthesize these sequential excerpt summaries into one coherent class summary. Avoid repeating points and do not add unsupported information.\n\nClass: \(title)\nSubject: \(subject)\n\n\(partialSummaries.joined(separator: "\n\n"))"
-        )
+        return try await generate(system: instructions,
+            prompt: "Synthesize these sequential excerpt summaries into one coherent class summary. Avoid repeating points and do not add unsupported information.\n\nClass: \(title)\nSubject: \(subject)\n\n\(partials.joined(separator: "\n\n"))")
     }
 
     func answer(_ question: String, sources: String) async throws -> String {
