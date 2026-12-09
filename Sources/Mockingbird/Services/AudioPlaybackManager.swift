@@ -78,6 +78,19 @@ final class AudioPlaybackManager: NSObject, ObservableObject, AVAudioPlayerDeleg
         seek(to: time)
     }
 
+    func play(from time: TimeInterval, in url: URL) {
+        seek(to: time, in: url)
+        guard let player else { return }
+        if !player.isPlaying {
+            guard player.play() else {
+                errorMessage = "The audio file could not be played."
+                return
+            }
+        }
+        isPlaying = true
+        errorMessage = nil
+    }
+
     func setPlaybackRate(_ rate: Float) {
         let supportedRate = min(max(rate, 0.5), 2.0)
         playbackRate = supportedRate
