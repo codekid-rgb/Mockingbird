@@ -1,0 +1,42 @@
+# Mockingbird
+
+A local-first macOS lecture companion. Mockingbird records permitted classes, transcribes speech on-device, organizes editable Markdown notes, and makes past lessons searchable.
+
+## Status
+
+The repository is being bootstrapped as a native Swift application. The initial milestone establishes the macOS app shell, menu-bar status, local audio capture, and recoverable session storage. Speech transcription, speaker diarization, local language models, and note intelligence are subsequent milestones.
+
+## Requirements
+
+- macOS 27 or later (the deployment target may be adjusted after validating the installed SDK).
+- Xcode with the matching macOS SDK and Swift toolchain.
+- Microphone access.
+
+## Build and run
+
+Open `Package.swift` in Xcode, or run:
+
+```sh
+swift build
+swift run
+```
+
+For a distributable signed application bundle, use the Xcode project/build configuration added as the app packaging milestone.
+
+## Data and privacy
+
+All session data is stored locally under:
+
+`~/Library/Application Support/Mockingbird/Sessions/`
+
+A session stores its audio and metadata locally. No audio is uploaded. The app shows a persistent red recording indicator in the menu bar while capture is active.
+
+Recording must only be used where permitted by applicable law, school policy, and the people involved. The first-run notice explains this responsibility; Mockingbird does not interrupt every session with a confirmation dialog.
+
+## Design principles
+
+1. Recording reliability and recoverable data come before AI features.
+2. Original captured audio and original transcription are preserved separately from AI-generated notes.
+3. AI-generated interpretations and uncertain material must be distinguishable from verbatim lecture content.
+4. Models run locally; model assets are installed before offline use.
+5. Notes are ordinary Markdown and remain usable without Mockingbird.
