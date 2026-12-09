@@ -4,12 +4,14 @@ import SwiftUI
 struct MockingbirdApp: App {
     @StateObject private var recorder = RecordingManager()
     @StateObject private var library = SessionLibrary()
+    @StateObject private var playback = AudioPlaybackManager()
 
     var body: some Scene {
         WindowGroup {
             MainWindow()
                 .environmentObject(recorder)
                 .environmentObject(library)
+                .environmentObject(playback)
                 .frame(minWidth: 760, minHeight: 540)
                 .task {
                     recorder.recoverInterruptedSessions()
