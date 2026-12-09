@@ -35,7 +35,7 @@ struct LocalLanguageModelService {
               baseURL.host != nil else {
             throw ModelError.invalidEndpoint
         }
-        let url = baseURL.appendingPathComponent("v1/chat/completions")
+        let url = baseURL.appendingPathComponent("v1").appendingPathComponent("chat").appendingPathComponent("completions")
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.timeoutInterval = 240
@@ -71,14 +71,35 @@ struct LocalLanguageModelService {
     }
 
     func summarize(_ transcript: String, title: String, subject: String) async throws -> String {
-        try await generate(
-            system: """
-            You are a careful study assistant. Summarize only what the supplied class transcript supports.
-            Do not invent facts, fill gaps, or present uncertain transcription as certain. Preserve important
-            technical terms. Organize the result into: Overview, Key concepts, Important details, Questions to review.
-            Mark unclear or possibly mis-transcribed material for human review.
-            """,
-            prompt: "Class: \(title)\nSubject: \(subject)\n\nTRANSCRIPT:\n\(transcript)"
+        let characters = Array(transcript)
+        let chunkSize = 18_000
+        let chunks = stride(from: 0, to: characters.count, by: chunkSize).map { start in
+            String(characters[start..<min(start + chunkSize, characters.count)])
+        }
+        let summaryInstructions = """
+        You are a careful study assistant. Summarize only what the supplied class transcript supports.
+        Do not invent facts, fill gaps, or present uncertain transcription as certain. Preserve important
+        technical terms. Organize the result into: Overview, Key concepts, Important details, Questions to review.
+        Mark unclear or possibly mis-transcribed material for human review.
+        """
+        if chunks.count <= 1 {
+            return try await generate(
+                system: summaryInstructions,
+                prompt: "Class: \(title)\nSubject: \(subject)\n\nTRANSCRIPT:\n\(transcript)"
+            )
+        }
+
+        var partialSummaries: [String] = []
+        for (index, chunk) in chunks.enumerated() {
+            let partial = try await generate(
+                system: "Create concise, evidence-faithful study notes from this excerpt. Preserve key terms, details, and uncertainty. Do not add facts.",
+                prompt: "Class: \(title)\nSubject: \(subject)\nExcerpt \(index + 1) of \(chunks.count):\n\(chunk)"
+            )
+            partialSummaries.append("EXCERPT \(index + 1):\n\(partial)")
+        }
+        return try await generate(
+            system: summaryInstructions,
+            prompt: "Synthesize these sequential excerpt summaries into one coherent class summary. Avoid repeating points and do not add unsupported information.\n\nClass: \(title)\nSubject: \(subject)\n\n\(partialSummaries.joined(separator: "\n\n"))"
         )
     }
 
