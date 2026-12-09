@@ -58,6 +58,17 @@ struct MainWindow: View {
         library.sessions.filter { library.transcript(for: $0) != nil }.count
     }
 
+    private func installApplicationIcon() {
+        let renderer = ImageRenderer(content: MockingbirdBrandMark(size: 512))
+        renderer.scale = 2
+        if let image = renderer.cgImage {
+            NSApp.applicationIconImage = NSImage(
+                cgImage: image,
+                size: NSSize(width: 512, height: 512)
+            )
+        }
+    }
+
     var body: some View {
         NavigationSplitView {
             sidebar
@@ -70,6 +81,7 @@ struct MainWindow: View {
         }
         .navigationSplitViewStyle(.balanced)
         .onAppear {
+            installApplicationIcon()
             library.refresh()
         }
         .onChange(of: selectedSessionID) { _, _ in
