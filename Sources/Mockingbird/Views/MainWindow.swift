@@ -456,9 +456,10 @@ struct MainWindow: View {
                         Spacer()
                         if recorder.isLiveTranscribing { ProgressView().controlSize(.mini) }
                     }
-                    Text(recorder.liveTranscript)
+                    Text(String(recorder.liveTranscript.suffix(3_500)))
                         .font(.callout)
                         .textSelection(.enabled)
+                        .lineLimit(10)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if let message = recorder.liveTranscriptionMessage {
                         Text(message).font(.caption2).foregroundStyle(.secondary)
