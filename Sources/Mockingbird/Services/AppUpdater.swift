@@ -1,136 +1,189 @@
 import AppKit
-import CryptoKit
 import Foundation
 import SwiftUI
 
+/// Updates are built from the public Git repository on this Mac.
+/// Fetching and compiling never stop or suspend an active recording.
 @MainActor
 final class AppUpdater: ObservableObject {
-    @Published private(set) var status = "Checking GitHub releases…"
-    @Published private(set) var availableVersion: String?
+    @Published private(set) var status = "Checking the source repository…"
+    @Published private(set) var remoteCommit: String?
     @Published private(set) var stagedAppURL: URL?
     @Published private(set) var isBusy = false
-
-    private struct Release: Decodable {
-        let tag_name: String
-        let assets: [Asset]
-    }
-    private struct Asset: Decodable {
-        let name: String
-        let browser_download_url: URL
-    }
 
     func check() async {
         guard !isBusy else { return }
         isBusy = true
         defer { isBusy = false }
         do {
-            let release = try await latestRelease()
-            let version = release.tag_name.hasPrefix("v") ? String(release.tag_name.dropFirst()) : release.tag_name
-            let current = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0"
-            availableVersion = isNewer(version, than: current) ? version : nil
-            status = availableVersion == nil ? "You're up to date (\(current))." : "Version \(version) is available."
-        } catch { status = error.localizedDescription }
+            let commit = try await Task.detached(priority: .utility) {
+                try SourceUpdateBuilder.latestCommit()
+            }.value
+            let current = Bundle.main.infoDictionary?["MockingbirdGitCommit"] as? String ?? "unknown"
+            remoteCommit = commit
+            status = commit == current
+                ? "You're running the latest source build (\(short(commit)))."
+                : "Source update available: \(short(commit)). You can build it while recording."
+        } catch {
+            status = "Git check failed: \(error.localizedDescription)"
+        }
     }
 
-    func download() async {
+    func buildUpdate() async {
         guard !isBusy else { return }
         isBusy = true
+        stagedAppURL = nil
         defer { isBusy = false }
+        status = "Fetching source and building Mockingbird locally. Recording continues normally…"
         do {
-            let release = try await latestRelease()
-            guard let zip = release.assets.first(where: { $0.name == "Mockingbird-macos.zip" }),
-                  let checksum = release.assets.first(where: { $0.name == "Mockingbird-macos.zip.sha256" }) else {
-                throw UpdateError.message("The latest GitHub release is missing its app archive or checksum.")
-            }
-            status = "Downloading \(release.tag_name)…"
-            async let archiveResult = URLSession.shared.data(from: zip.browser_download_url)
-            async let checksumResult = URLSession.shared.data(from: checksum.browser_download_url)
-            let (archiveData, _) = try await archiveResult
-            let (checksumData, _) = try await checksumResult
-            let expected = String(decoding: checksumData, as: UTF8.self).split(whereSeparator: \.isWhitespace).first.map(String.init)?.lowercased()
-            let actual = SHA256.hash(data: archiveData).map { String(format: "%02x", $0) }.joined()
-            guard expected == actual else { throw UpdateError.message("SHA-256 verification failed; the update was not installed.") }
-
-            let root = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-                .appendingPathComponent("Mockingbird/Updates", isDirectory: true)
-            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-            let archive = root.appendingPathComponent("Mockingbird-macos.zip")
-            try archiveData.write(to: archive, options: .atomic)
-            let extracted = root.appendingPathComponent("Staged", isDirectory: true)
-            try? FileManager.default.removeItem(at: extracted)
-            try FileManager.default.createDirectory(at: extracted, withIntermediateDirectories: true)
-            try run("/usr/bin/ditto", ["-x", "-k", archive.path, extracted.path])
-            let app = extracted.appendingPathComponent("Mockingbird.app")
-            let executable = app.appendingPathComponent("Contents/MacOS/Mockingbird")
-            let plist = app.appendingPathComponent("Contents/Info.plist")
-            guard FileManager.default.fileExists(atPath: executable.path),
-                  let info = NSDictionary(contentsOf: plist) as? [String: Any],
-                  info["CFBundleIdentifier"] as? String == "com.codekidrgb.Mockingbird" else {
-                throw UpdateError.message("The downloaded archive is not a valid Mockingbird app.")
-            }
-            stagedAppURL = app
-            availableVersion = release.tag_name
-            status = "Downloaded and SHA-256 verified. Safe to keep recording; install after you stop and choose to restart."
-        } catch { status = "Update failed: \(error.localizedDescription)" }
+            let result = try await Task.detached(priority: .utility) {
+                try SourceUpdateBuilder.build()
+            }.value
+            stagedAppURL = result.appURL
+            remoteCommit = result.commit
+            status = "Build complete and staged (\(short(result.commit))). Your recording was not interrupted. Stop recording when convenient, then install."
+        } catch {
+            status = "Source build failed: \(error.localizedDescription)"
+        }
     }
 
     func install(isRecording: Bool) {
         guard !isRecording, let stagedAppURL else { return }
         do {
             let target = Bundle.main.bundleURL
-            let helper = FileManager.default.temporaryDirectory.appendingPathComponent("mockingbird-update-\(UUID().uuidString).sh")
+            let helper = FileManager.default.temporaryDirectory
+                .appendingPathComponent("mockingbird-update-\(UUID().uuidString).sh")
             let script = """
             #!/bin/bash
-            set -e
-            while kill -0 \(ProcessInfo.processInfo.processIdentifier) 2>/dev/null; do sleep 1; done
-            /usr/bin/ditto "\(stagedAppURL.path)" "\(target.path)"
-            /usr/bin/open "\(target.path)"
-            rm -f "$0"
+            set -euo pipefail
+            PID="$1"
+            STAGED="$2"
+            TARGET="$3"
+            PARENT="$(dirname "$TARGET")"
+            NAME="$(basename "$TARGET")"
+            TEMP="$PARENT/.\(UUID().uuidString)-$NAME"
+            BACKUP="$PARENT/.\(UUID().uuidString)-$NAME.backup"
+            while kill -0 "$PID" 2>/dev/null; do sleep 1; done
+            /usr/bin/ditto "$STAGED" "$TEMP"
+            if [ -e "$TARGET" ]; then mv "$TARGET" "$BACKUP"; fi
+            if mv "$TEMP" "$TARGET"; then
+              /usr/bin/open "$TARGET"
+              rm -rf "$BACKUP"
+              rm -f "$0"
+            else
+              [ ! -e "$BACKUP" ] || mv "$BACKUP" "$TARGET"
+              rm -rf "$TEMP"
+              exit 1
+            fi
             """
             try script.write(to: helper, atomically: true, encoding: .utf8)
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/bin/bash")
-            process.arguments = [helper.path]
+            process.arguments = [helper.path, String(ProcessInfo.processInfo.processIdentifier), stagedAppURL.path, target.path]
             try process.run()
             NSApp.terminate(nil)
-        } catch { status = "Could not launch installer: \(error.localizedDescription)" }
-    }
-
-    private func latestRelease() async throws -> Release {
-        let url = URL(string: "https://api.github.com/repos/codekid-rgb/Mockingbird/releases/latest")!
-        var request = URLRequest(url: url)
-        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        request.setValue("Mockingbird updater", forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
-            throw UpdateError.message("No public GitHub release found. Publish a versioned release first.")
+        } catch {
+            status = "Could not start installer: \(error.localizedDescription)"
         }
-        return try JSONDecoder().decode(Release.self, from: data)
     }
 
-    private func isNewer(_ candidate: String, than current: String) -> Bool {
-        let a = candidate.split(separator: ".").map { Int($0) ?? 0 }
-        let b = current.split(separator: ".").map { Int($0) ?? 0 }
-        for i in 0..<max(a.count, b.count) {
-            let x = i < a.count ? a[i] : 0
-            let y = i < b.count ? b[i] : 0
-            if x != y { return x > y }
+    private func short(_ value: String) -> String { String(value.prefix(10)) }
+}
+
+private enum SourceUpdateBuilder {
+    struct BuildResult {
+        let appURL: URL
+        let commit: String
+    }
+
+    private static let repository = "https://github.com/codekid-rgb/Mockingbird.git"
+
+    static func latestCommit() throws -> String {
+        let root = supportDirectory()
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let checkout = root.appendingPathComponent("Source", isDirectory: true)
+        if !FileManager.default.fileExists(atPath: checkout.appendingPathComponent(".git").path) {
+            try run("/usr/bin/git", ["clone", "--filter=blob:none", "--branch", "main", repository, checkout.path])
+        } else {
+            try run("/usr/bin/git", ["-C", checkout.path, "fetch", "--prune", "origin", "main"])
         }
-        return false
+        return try output("/usr/bin/git", ["-C", checkout.path, "rev-parse", "origin/main"])
     }
 
-    private func run(_ path: String, _ args: [String]) throws {
+    static func build() throws -> BuildResult {
+        let root = supportDirectory()
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let checkout = root.appendingPathComponent("Source", isDirectory: true)
+        if !FileManager.default.fileExists(atPath: checkout.appendingPathComponent(".git").path) {
+            try run("/usr/bin/git", ["clone", "--filter=blob:none", "--branch", "main", repository, checkout.path])
+        } else {
+            try run("/usr/bin/git", ["-C", checkout.path, "fetch", "--prune", "origin", "main"])
+        }
+        try run("/usr/bin/git", ["-C", checkout.path, "checkout", "--force", "main"])
+        try run("/usr/bin/git", ["-C", checkout.path, "reset", "--hard", "origin/main"])
+        let commit = try output("/usr/bin/git", ["-C", checkout.path, "rev-parse", "HEAD"])
+
+        let scratch = root.appendingPathComponent("Build", isDirectory: true)
+        try? FileManager.default.removeItem(at: scratch)
+        try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
+        try run("/usr/bin/xcrun", ["swift", "build", "--package-path", checkout.path, "--scratch-path", scratch.path, "--configuration", "release"])
+
+        let stagedRoot = root.appendingPathComponent("Staged", isDirectory: true)
+        try FileManager.default.createDirectory(at: stagedRoot, withIntermediateDirectories: true)
+        let app = stagedRoot.appendingPathComponent("Mockingbird.app", isDirectory: true)
+        try? FileManager.default.removeItem(at: app)
+        try FileManager.default.createDirectory(at: app.appendingPathComponent("Contents/MacOS"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: app.appendingPathComponent("Contents/Resources"), withIntermediateDirectories: true)
+        let executable = scratch.appendingPathComponent("artifacts").appendingPathComponent("release").appendingPathComponent("Mockingbird")
+        // SwiftPM's standard build output is under the scratch directory.
+        let builtExecutable = scratch.appendingPathComponent("release/Mockingbird")
+        let binary = FileManager.default.fileExists(atPath: executable.path) ? executable : builtExecutable
+        guard FileManager.default.fileExists(atPath: binary.path) else {
+            throw UpdateBuildError.message("Swift build succeeded but its Mockingbird executable was not found.")
+        }
+        try FileManager.default.copyItem(at: binary, to: app.appendingPathComponent("Contents/MacOS/Mockingbird"))
+        try FileManager.default.copyItem(at: checkout.appendingPathComponent("App/Info.plist"), to: app.appendingPathComponent("Contents/Info.plist"))
+        try run("/usr/libexec/PlistBuddy", ["-c", "Add :MockingbirdGitCommit string \(commit)", app.appendingPathComponent("Contents/Info.plist").path])
+        return BuildResult(appURL: app, commit: commit)
+    }
+
+    private static func supportDirectory() -> URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Mockingbird/Updates", isDirectory: true)
+    }
+
+    private static func output(_ path: String, _ arguments: [String]) throws -> String {
+        let result = try execute(path, arguments)
+        return result.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func run(_ path: String, _ arguments: [String]) throws {
+        _ = try execute(path, arguments)
+    }
+
+    private static func execute(_ path: String, _ arguments: [String]) throws -> String {
         let process = Process()
+        let pipe = Pipe()
         process.executableURL = URL(fileURLWithPath: path)
-        process.arguments = args
+        process.arguments = arguments
+        process.standardOutput = pipe
+        process.standardError = pipe
         try process.run()
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
-        guard process.terminationStatus == 0 else { throw UpdateError.message("Could not extract the update archive.") }
+        let text = String(decoding: data, as: UTF8.self)
+        guard process.terminationStatus == 0 else {
+            throw UpdateBuildError.message(text.isEmpty ? "Command failed: \(path) \(arguments.joined(separator: " "))" : text)
+        }
+        return text
     }
 
-    private enum UpdateError: LocalizedError {
+    private enum UpdateBuildError: LocalizedError {
         case message(String)
-        var errorDescription: String? { if case .message(let value) = self { return value }; return nil }
+        var errorDescription: String? {
+            if case .message(let value) = self { return value }
+            return nil
+        }
     }
 }
 
@@ -140,20 +193,20 @@ struct AppUpdateSettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
-            Label("App updates", systemImage: "arrow.down.circle").font(.headline)
-            Text("Check and download updates from public GitHub releases in the background. Recording and live transcription continue uninterrupted. Installing requires a restart.")
+            Label("Source updates", systemImage: "arrow.triangle.2.circlepath").font(.headline)
+            Text("Fetch the latest main branch from GitHub and compile it on this Mac. Source checkout and compilation run in the background, so recording and live transcription continue. Installation and restart happen only when you choose, after recording stops.")
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
-                Button(updater.isBusy ? "Working…" : "Check for updates") {
+                Button(updater.isBusy ? "Working…" : "Check GitHub") {
                     Task { await updater.check() }
                 }
                 .disabled(updater.isBusy)
                 Spacer()
-                if updater.availableVersion != nil && updater.stagedAppURL == nil {
-                    Button("Download update") { Task { await updater.download() } }
-                        .disabled(updater.isBusy)
+                Button(updater.isBusy ? "Building…" : "Fetch & Build Update") {
+                    Task { await updater.buildUpdate() }
                 }
+                .disabled(updater.isBusy)
                 if updater.stagedAppURL != nil {
                     Button("Install & Relaunch") { updater.install(isRecording: recorder.isRecording) }
                         .buttonStyle(.borderedProminent)
@@ -162,7 +215,7 @@ struct AppUpdateSettingsView: View {
             }
             Text(updater.status).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
             if recorder.isRecording && updater.stagedAppURL != nil {
-                Label("Update is staged. Stop recording before installing.", systemImage: "record.circle")
+                Label("Update is built and staged. Recording is unaffected; stop before installing.", systemImage: "record.circle")
                     .font(.caption).foregroundStyle(.orange)
             }
         }
