@@ -39,7 +39,7 @@ struct MenuBarPanel: View {
             }
 
             if !recorder.isRecording {
-                TextField("Lecture title", text: $title)
+                TextField("Class name", text: $title)
                     .textFieldStyle(.roundedBorder)
                 TextField("Subject", text: $subject)
                     .textFieldStyle(.roundedBorder)
@@ -52,7 +52,7 @@ struct MenuBarPanel: View {
                 } else {
                     recorder.startRecording(
                         title: title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                            ? "Untitled lecture" : title,
+                            ? "Untitled class" : title,
                         subject: subject.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                             ? "Unsorted" : subject
                     )
@@ -81,7 +81,7 @@ struct MenuBarPanel: View {
             }
 
             Divider()
-            Text("\(library.sessions.count) saved sessions")
+            Text("\(library.sessions.count) saved classes")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
