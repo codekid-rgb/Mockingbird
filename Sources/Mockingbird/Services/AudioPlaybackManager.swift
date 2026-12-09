@@ -35,8 +35,12 @@ final class AudioPlaybackManager: NSObject, ObservableObject, AVAudioPlayerDeleg
             let newPlayer = try AVAudioPlayer(contentsOf: url)
             newPlayer.delegate = self
             newPlayer.enableRate = true
+            guard newPlayer.prepareToPlay() else {
+                errorMessage = "The audio file could not be prepared for playback."
+                return
+            }
             newPlayer.rate = playbackRate
-            guard newPlayer.prepareToPlay(), newPlayer.play() else {
+            guard newPlayer.play() else {
                 errorMessage = "The audio file could not be prepared for playback."
                 return
             }
@@ -57,11 +61,11 @@ final class AudioPlaybackManager: NSObject, ObservableObject, AVAudioPlayerDeleg
                 let newPlayer = try AVAudioPlayer(contentsOf: url)
                 newPlayer.delegate = self
                 newPlayer.enableRate = true
-                newPlayer.rate = playbackRate
                 guard newPlayer.prepareToPlay() else {
                     errorMessage = "The audio file could not be prepared for playback."
                     return
                 }
+                newPlayer.rate = playbackRate
                 player = newPlayer
                 audioURL = url
                 duration = newPlayer.duration
