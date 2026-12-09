@@ -30,7 +30,7 @@ struct MainWindow: View {
             VStack(spacing: 18) {
                 Image(systemName: recorder.isRecording ? "waveform.circle.fill" : "waveform.circle")
                     .font(.system(size: 54))
-                    .foregroundStyle(recorder.isRecording ? .red : .secondary)
+                    .foregroundColor(recorder.isRecording ? .red : .secondary)
                 Text(recorder.isRecording ? "Recording lecture" : "Ready to record")
                     .font(.title2.weight(.semibold))
                 if let session = recorder.currentSession {
