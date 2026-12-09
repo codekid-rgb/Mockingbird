@@ -93,6 +93,12 @@ struct MainWindow: View {
             if let session = recorder.currentSession {
                 Text(session.subject + " · " + session.title)
                     .foregroundStyle(.secondary)
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    Text(Self.duration(from: session.startedAt, to: context.date))
+                        .font(.system(.title3, design: .monospaced))
+                        .foregroundStyle(.red)
+                        .monospacedDigit()
+                }
             } else {
                 VStack(spacing: 10) {
                     TextField("Lecture title (optional)", text: $title)
