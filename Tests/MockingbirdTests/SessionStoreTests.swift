@@ -28,7 +28,7 @@ final class SessionStoreTests: XCTestCase {
 
     func testDeletingSessionRemovesItsEntireDirectory() throws {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("MockingbirdTests-\\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("MockingbirdTests-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
 
         let store = try SessionStore(rootURL: root)
