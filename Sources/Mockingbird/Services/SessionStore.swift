@@ -1,0 +1,50 @@
+import Foundation
+
+struct SessionStore {
+    let rootURL: URL
+
+    init(fileManager: FileManager = .default) throws {
+        let base = try fileManager.url(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask,
+            appropriateFor: nil,
+            create: true
+        )
+        rootURL = base.appendingPathComponent("Mockingbird/Sessions", isDirectory: true)
+        try fileManager.createDirectory(at: rootURL, withIntermediateDirectories: true)
+    }
+
+    func directory(for session: LectureSession) -> URL {
+        rootURL.appendingPathComponent(session.folderName, isDirectory: true)
+    }
+
+    func write(_ session: LectureSession) throws {
+        let directory = directory(for: session)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let data = try encoder.encode(session)
+        try data.write(to: directory.appendingPathComponent("metadata.json"), options: .atomic)
+    }
+
+    func loadAll() -> [LectureSession] {
+        guard let folders = try? FileManager.default.contentsOfDirectory(
+            at: rootURL, includingPropertiesForKeys: [.isDirectoryKey]
+        ) else { return [] }
+
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return folders.compactMap { folder in
+            guard let data = try? Data(contentsOf: folder.appendingPathComponent("metadata.json")),
+                  let session = try? decoder.decode(LectureSession.self, from: data) else {
+                return nil
+            }
+            return session
+        }.sorted { $0.startedAt > $1.startedAt }
+    }
+
+    func audioURL(for session: LectureSession) -> URL {
+        directory(for: session).appendingPathComponent(session.audioFile)
+    }
+}
