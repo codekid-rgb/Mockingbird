@@ -5,22 +5,30 @@ A local-first macOS class companion. Mockingbird records permitted classes, tran
 ## Current features
 
 - Native SwiftUI macOS app with a menu-bar capture panel and persistent red recording indicator.
-- Dashboard with class-library statistics, recent classes, and a prominent new-class recording workflow.
+- Dashboard with class-library statistics, recent classes, a prominent new-class workflow, and direct access to cross-class study Q&A.
 - Class library grouped by subject, with search across class names, subjects, transcripts, and notes.
 - Local microphone capture to CAF audio, session metadata, interrupted-recording recovery, and cleanup if recording setup fails.
+- Live partial captions during recording using Apple's on-device Speech Recognition when the selected language supports it.
 - Automatic post-recording transcription using Apple's on-device SpeechAnalyzer / SpeechTranscriber on macOS 26 or later.
 - Offline speech-asset preparation and language selection for English (Canada), English (United States), and French (Canada).
-- Separate Overview, Notes, and Transcript workspaces for each class.
+- Separate Overview, Notes, Transcript, and AI Summary workspaces for each class.
 - Editable class metadata and Markdown notes.
 - Timestamped transcript segments; selecting a timestamp starts playback at that point.
+- Speaker labels can be assigned and corrected per transcript segment. Automatic speaker diarization is not yet implemented.
+- Local Ollama integration for class summaries and cross-class question answering. Configure the local endpoint and model in Settings; no hosted AI service is used.
+- Cross-class Q&A retrieves relevant excerpts from saved transcripts and notes and asks the local model to answer with class/date/timestamp citations. It reports when the library has no matching excerpts.
 - In-app audio playback, seekable timeline, 15-second rewind, 30-second skip, and playback rates from 0.5× to 2×.
-- Transcript search, Markdown/JSON/plain-text transcript export, notes export, and original audio export.
+- Transcript search, Markdown/JSON/plain-text transcript export, summary and notes export, and original audio export.
 - Open class folders in Finder and delete classes with an explicit confirmation.
 - Local storage errors and transcription progress/status are surfaced in the UI.
 
-## Planned milestones
+## Implementation notes
 
-Live partial transcription during recording, speaker diarization and speaker renaming, richer transcript/topic navigation, local language-model summaries and study materials, and question answering across class notes are not yet implemented. The current transcription pipeline runs after a recording is stopped; the app does not claim to identify speakers or generate AI interpretations.
+Live partial captions use the macOS Speech Recognition permission and request on-device recognition. If the system does not support on-device recognition for the chosen locale, recording continues and the limitation is shown; post-recording transcription remains available.
+
+Local summaries and cross-class Q&A require [Ollama](https://ollama.com/) running on this Mac and a model already pulled locally. The default endpoint is `http://127.0.0.1:11434`; the default model setting is `qwen3.5:9b`. You can change both in Mockingbird Settings. The model is not bundled with the app.
+
+Speaker labels are currently human-assigned per segment. Automatic speaker diarization (detecting speaker changes without user input) remains a separate model-backed milestone; the UI does not pretend that manual labels are automatic identification.
 
 ## Requirements
 
