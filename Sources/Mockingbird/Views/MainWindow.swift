@@ -236,7 +236,7 @@ struct MainWindow: View {
                     Spacer()
                     Image(systemName: recorder.isRecording ? "waveform" : "waveform.badge.mic")
                         .font(.system(size: 34, weight: .medium))
-                        .foregroundStyle(recorder.isRecording ? .red : .tint)
+                        .foregroundStyle(recorder.isRecording ? Color.red : Color.accentColor)
                         .frame(width: 76, height: 76)
                         .background((recorder.isRecording ? Color.red : Color.accentColor).opacity(0.10),
                                     in: RoundedRectangle(cornerRadius: 20))
