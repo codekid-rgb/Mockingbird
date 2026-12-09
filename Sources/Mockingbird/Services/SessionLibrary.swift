@@ -62,6 +62,12 @@ final class SessionLibrary: ObservableObject {
         return loaded
     }
 
+    func directoryURL(for session: LectureSession) -> URL? {
+        guard let store else { return nil }
+        let url = store.directory(for: session)
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
     func audioURL(for session: LectureSession) -> URL? {
         guard let store else { return nil }
         let url = store.audioURL(for: session)
