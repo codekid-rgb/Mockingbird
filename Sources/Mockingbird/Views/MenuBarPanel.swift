@@ -17,6 +17,20 @@ struct MenuBarPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 9) {
+                Image(systemName: "waveform")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(.tint)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Mockingbird")
+                        .font(.headline)
+                    Text("Quick class capture")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+            }
+
             HStack {
                 Circle()
                     .fill(recorder.isRecording ? Color.red : Color.secondary)
@@ -56,8 +70,6 @@ struct MenuBarPanel: View {
                         subject: subject.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                             ? "Unsorted" : subject
                     )
-                    title = ""
-                    subject = ""
                 }
             }
             .keyboardShortcut(.space, modifiers: [])
@@ -86,6 +98,12 @@ struct MenuBarPanel: View {
                 .foregroundStyle(.secondary)
         }
         .padding(14)
-        .frame(width: 260)
+        .frame(width: 280)
+        .onChange(of: recorder.currentSession?.id) { _, sessionID in
+            if sessionID != nil {
+                title = ""
+                subject = ""
+            }
+        }
     }
 }
