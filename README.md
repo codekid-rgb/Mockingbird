@@ -32,7 +32,7 @@ Live partial captions use the macOS Speech Recognition permission and request on
 
 Local summaries and cross-class Q&A require an OpenAI-compatible inference server (for example, llama.cpp's server or Ollama's OpenAI-compatible API) with a model loaded. The fresh-install default is Ollama at `http://127.0.0.1:11434` with model `qwen3.5:4b`. In Settings → Speech & study AI, use **Discover Ollama models** to list installed models and see which are currently loaded, select a model from the list, and use **Test connection** to verify generation. The endpoint field remains compatible with other OpenAI-compatible servers; for llama.cpp, enter that server's base URL. Existing saved endpoint/model preferences are preserved. The server can run on this Mac or on another computer on your private LAN; for a LAN server, enter that machine's reachable address. The model is not bundled with the app.
 
-Speaker diarization is optional and off by default. When enabled, it runs locally after the transcript is created. FluidAudio uses its locally installed Core ML diarization models. Diarization is an estimate, not guaranteed identity recognition, and the transcript UI lets you correct labels. The current offline pipeline maps diarization time ranges onto transcript segments.
+Speaker diarization is enabled by default and runs locally after the transcript is created. FluidAudio uses its locally installed Core ML diarization models. Diarization is an estimate, not guaranteed identity recognition, and the transcript UI lets you correct labels. The current offline pipeline maps diarization time ranges onto transcript segments.
 
 ## Requirements
 
