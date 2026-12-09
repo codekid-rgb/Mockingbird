@@ -92,6 +92,7 @@ struct MainWindow: View {
         }
         .onChange(of: recorder.currentSession?.id) { _, sessionID in
             if sessionID != nil {
+                playback.stop()
                 title = ""
                 subject = ""
             }
