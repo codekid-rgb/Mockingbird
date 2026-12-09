@@ -28,6 +28,26 @@ struct SessionStore {
         try data.write(to: directory.appendingPathComponent("metadata.json"), options: .atomic)
     }
 
+    func writeTranscript(_ transcript: TranscriptDocument, for session: LectureSession) throws {
+        let directory = directory(for: session)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let json = try encoder.encode(transcript)
+        try json.write(to: directory.appendingPathComponent("transcript.json"), options: .atomic)
+        try transcript.markdown.write(
+            to: directory.appendingPathComponent("transcript.md"),
+            atomically: true,
+            encoding: .utf8
+        )
+    }
+
+    func transcriptURL(for session: LectureSession) -> URL {
+        directory(for: session).appendingPathComponent("transcript.md")
+    }
+
     func loadAll() -> [LectureSession] {
         guard let folders = try? FileManager.default.contentsOfDirectory(
             at: rootURL, includingPropertiesForKeys: [.isDirectoryKey]
