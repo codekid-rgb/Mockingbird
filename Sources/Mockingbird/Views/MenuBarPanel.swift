@@ -91,6 +91,41 @@ struct MenuBarPanel: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            if recorder.isRecording {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Label("Live transcript", systemImage: "waveform")
+                            .font(.caption.weight(.semibold))
+                        Spacer()
+                        if recorder.isLiveTranscribing {
+                            ProgressView().controlSize(.mini)
+                        }
+                    }
+                    if recorder.liveTranscript.isEmpty {
+                        Text(recorder.liveTranscriptionMessage ?? "Waiting for speech…")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ScrollView {
+                            Text(String(recorder.liveTranscript.suffix(2_000)))
+                                .font(.caption)
+                                .textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .frame(maxHeight: 130)
+                    }
+                    if let message = recorder.liveTranscriptionMessage {
+                        Text(message)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(10)
+                .background(.background, in: RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.quaternary))
+            }
+
             if let message = recorder.transcriptionMessage {
                 Text(message)
                     .font(.caption)
