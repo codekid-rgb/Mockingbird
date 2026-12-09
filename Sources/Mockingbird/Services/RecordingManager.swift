@@ -133,7 +133,14 @@ final class RecordingManager: ObservableObject {
                         self.isLiveTranscribing = false
                         self.liveTranscriptionMessage = "Live captions stopped: \(failure)"
                     } else {
-                        if !text.isEmpty { self.liveTranscript = text }
+                        if !text.isEmpty {
+                            self.liveTranscript = text
+                            do {
+                                try store.writeLiveTranscript(text, for: session)
+                            } catch {
+                                self.liveTranscriptionMessage = "Live captions are visible, but could not be saved: \\(error.localizedDescription)"
+                            }
+                        }
                         if isFinal {
                             self.isLiveTranscribing = false
                             self.liveTranscriptionMessage = "Live transcript captured. The full saved-audio transcript will replace it when post-processing finishes."
