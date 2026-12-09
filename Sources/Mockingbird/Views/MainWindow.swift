@@ -187,13 +187,6 @@ struct MainWindow: View {
             .searchable(text: $searchText, prompt: "Search classes, notes, transcripts")
         }
         .frame(minWidth: 230)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                SettingsLink {
-                    Label("Settings", systemImage: "gearshape")
-                }
-            }
-        }
     }
 
     private func classRow(_ session: LectureSession) -> some View {
