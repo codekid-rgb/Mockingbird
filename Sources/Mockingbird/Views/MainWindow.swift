@@ -50,7 +50,7 @@ struct MainWindow: View {
                 }
             }
             .listStyle(.sidebar)
-            .searchable(text: $searchText, prompt: "Search titles, subjects, transcripts")
+            .searchable(text: $searchText, prompt: "Search titles, subjects, notes, transcripts")
             .navigationTitle("Mockingbird")
             .toolbar {
                 ToolbarItem {
@@ -289,7 +289,7 @@ struct MainWindow: View {
                                 try library.saveNotes(sessionNotes, for: session)
                                 notesMessage = "Saved"
                             } catch {
-                                notesMessage = "Could not save: \\(error.localizedDescription)"
+                                notesMessage = "Could not save: \(error.localizedDescription)"
                             }
                         }
                         .buttonStyle(.borderedProminent)
