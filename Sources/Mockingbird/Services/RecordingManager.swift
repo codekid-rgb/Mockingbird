@@ -119,12 +119,17 @@ final class RecordingManager: ObservableObject {
             let writeMonitor = AudioWriteMonitor()
             let liveService = LiveTranscriptionService()
             do {
-                try liveService.start(localeIdentifier: transcriptionLocaleIdentifier) { [weak self] text, isFinal in
+                try liveService.start(localeIdentifier: transcriptionLocaleIdentifier) { [weak self] text, isFinal, failure in
                     guard let self else { return }
-                    if !text.isEmpty { self.liveTranscript = text }
-                    if isFinal {
+                    if let failure {
                         self.isLiveTranscribing = false
-                        self.liveTranscriptionMessage = "Live transcript captured. The full saved-audio transcript will replace it when post-processing finishes."
+                        self.liveTranscriptionMessage = "Live captions stopped: \\(failure)"
+                    } else {
+                        if !text.isEmpty { self.liveTranscript = text }
+                        if isFinal {
+                            self.isLiveTranscribing = false
+                            self.liveTranscriptionMessage = "Live transcript captured. The full saved-audio transcript will replace it when post-processing finishes."
+                        }
                     }
                 }
                 liveTranscriptionService = liveService
