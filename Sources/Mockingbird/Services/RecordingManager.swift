@@ -11,6 +11,12 @@ final class RecordingManager: ObservableObject {
     @Published private(set) var isPreparingSpeechAssets = false
     @Published private(set) var speechAssetsReady = false
     @Published var transcriptionMessage: String?
+    @Published var transcriptionLocaleIdentifier: String {
+        didSet {
+            UserDefaults.standard.set(transcriptionLocaleIdentifier, forKey: "transcriptionLocaleIdentifier")
+            speechAssetsReady = false
+        }
+    }
 
     private let transcriptionService = SpeechTranscriptionService()
     private let engine = AVAudioEngine()
@@ -20,6 +26,7 @@ final class RecordingManager: ObservableObject {
     private var audioWriteMonitor: AudioWriteMonitor?
 
     init() {
+        transcriptionLocaleIdentifier = UserDefaults.standard.string(forKey: "transcriptionLocaleIdentifier") ?? "en-CA"
         do {
             store = try SessionStore()
         } catch {
@@ -143,7 +150,7 @@ final class RecordingManager: ObservableObject {
         transcriptionMessage = "Preparing Apple's on-device speech model…"
         Task {
             do {
-                try await transcriptionService.prepare()
+                try await transcriptionService.prepare(localeIdentifier: transcriptionLocaleIdentifier)
                 speechAssetsReady = true
                 transcriptionMessage = "Speech recognition is ready. The required model assets are installed for offline use."
             } catch {
@@ -174,7 +181,8 @@ final class RecordingManager: ObservableObject {
         do {
             let transcript = try await transcriptionService.transcribe(
                 audioURL: store.audioURL(for: session),
-                sessionID: session.id
+                sessionID: session.id,
+                localeIdentifier: transcriptionLocaleIdentifier
             )
             try store.writeTranscript(transcript, for: session)
             speechAssetsReady = true
