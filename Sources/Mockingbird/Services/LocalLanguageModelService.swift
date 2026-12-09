@@ -130,6 +130,7 @@ struct LocalLanguageModelService {
         return trimmed
     }
 
+    @MainActor
     func summarize(
         _ transcript: String,
         title: String,
