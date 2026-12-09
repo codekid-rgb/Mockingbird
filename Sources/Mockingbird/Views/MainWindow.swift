@@ -351,7 +351,7 @@ struct MainWindow: View {
                             }
                             .buttonStyle(.borderedProminent)
                             Menu {
-                                ForEach([0.75, 1.0, 1.25, 1.5, 2.0], id: \\.self) { rate in
+                                ForEach([0.75, 1.0, 1.25, 1.5, 2.0], id: \.self) { rate in
                                     Button(String(format: "%.2g×", rate)) {
                                         playback.setPlaybackRate(Float(rate))
                                     }
