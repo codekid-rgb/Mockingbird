@@ -22,6 +22,8 @@
     <string>15.0</string>
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>Mockingbird uses on-device speech recognition to show live captions while you record a class.</string>
     <key>NSMicrophoneUsageDescription</key>
     <string>Mockingbird uses the microphone to record classes you choose to capture.</string>
     <key>LSUIElement</key>
