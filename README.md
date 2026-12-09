@@ -14,7 +14,7 @@ A local-first macOS class companion. Mockingbird records permitted classes, tran
 - Separate Overview, Notes, Transcript, and AI Summary workspaces for each class.
 - Editable class metadata and Markdown notes.
 - Timestamped transcript segments; selecting a timestamp starts playback at that point.
-- Speaker labels can be assigned and corrected per transcript segment. Automatic speaker diarization is not yet implemented.
+- Automatic local speaker diarization runs after transcription using FluidAudio's Core ML pipeline; detected speaker labels can be corrected per transcript segment.
 - Local OpenAI-compatible inference integration (llama.cpp or Ollama) for class summaries and cross-class question answering. Configure the endpoint and model in Settings; no hosted AI service is used.
 - Cross-class Q&A retrieves relevant excerpts from saved transcripts and notes and asks the local model to answer with class/date/timestamp citations. It reports when the library has no matching excerpts.
 - In-app audio playback, seekable timeline, 15-second rewind, 30-second skip, and playback rates from 0.5× to 2×.
@@ -24,11 +24,11 @@ A local-first macOS class companion. Mockingbird records permitted classes, tran
 
 ## Implementation notes
 
-Live partial captions use the macOS Speech Recognition permission and request on-device recognition. If the system does not support on-device recognition for the chosen locale, recording continues and the limitation is shown; post-recording transcription remains available.
+Live partial captions use the macOS Speech Recognition permission and request on-device recognition. If the system does not support on-device recognition for the chosen locale, recording continues and the limitation is shown; post-recording transcription remains available. Automatic speaker diarization runs after transcription using FluidAudio's local Core ML models and can be disabled in Settings.
 
 Local summaries and cross-class Q&A require an OpenAI-compatible inference server (for example, llama.cpp's server or Ollama's OpenAI-compatible API) with a model loaded. The default endpoint is `http://127.0.0.1:8081`; the default model label is `local-model`. Change both in Mockingbird Settings. The server can run on this Mac or on another computer on your private LAN; for a LAN server, enter that machine's reachable address. The model is not bundled with the app.
 
-Speaker labels are currently human-assigned per segment. Automatic speaker diarization (detecting speaker changes without user input) remains a separate model-backed milestone; the UI does not pretend that manual labels are automatic identification.
+Speaker diarization runs locally after the transcript is created. FluidAudio downloads and compiles its Core ML diarization models on first use; this requires an internet connection once. Diarization is an estimate, not guaranteed identity recognition, and the transcript UI lets you correct labels. The current offline pipeline maps diarization time ranges onto transcript segments.
 
 ## Requirements
 
@@ -69,5 +69,5 @@ Recording must only be used where permitted by applicable law, school policy, an
 1. Recording reliability and recoverable data come before AI features.
 2. Original captured audio and original transcription are preserved separately from AI-generated notes.
 3. AI-generated interpretations and uncertain material must be distinguishable from verbatim class content.
-4. Language models run on this Mac or a private-LAN inference host configured by the user.
+4. Speech and diarization models run on-device; the language model runs on this Mac or a private-LAN inference host configured by the user.
 5. Notes are ordinary Markdown and remain usable without Mockingbird.
