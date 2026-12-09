@@ -73,8 +73,6 @@ struct MenuBarPanel: View {
                     )
                 }
             }
-            .keyboardShortcut(.space, modifiers: [])
-
             if recorder.isTranscribing {
                 Label("Transcribing saved audio…", systemImage: "waveform")
                     .font(.caption)
