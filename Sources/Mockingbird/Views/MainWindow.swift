@@ -116,6 +116,11 @@ struct MainWindow: View {
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
+                    SettingsLink {
+                        Image(systemName: "gearshape")
+                    }
+                    .buttonStyle(.borderless)
+                    .help("Speech recognition settings")
                 }
 
                 Button {
