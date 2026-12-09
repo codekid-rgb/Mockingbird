@@ -119,6 +119,8 @@ struct TranscriptionSettingsView: View {
                     .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             }
 
+            AppUpdateSettingsView()
+
             Divider()
 
             VStack(alignment: .leading, spacing: 10) {
