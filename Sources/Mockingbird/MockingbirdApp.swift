@@ -1,0 +1,37 @@
+import SwiftUI
+
+@main
+struct MockingbirdApp: App {
+    @StateObject private var recorder = RecordingManager()
+    @StateObject private var library = SessionLibrary()
+
+    var body: some Scene {
+        WindowGroup {
+            MainWindow()
+                .environmentObject(recorder)
+                .environmentObject(library)
+                .frame(minWidth: 760, minHeight: 540)
+                .task {
+                    library.refresh()
+                    recorder.recoverInterruptedSessions()
+                }
+        }
+        .commands {
+            CommandGroup(replacing: .newItem) {}
+        }
+
+        MenuBarExtra {
+            MenuBarPanel()
+                .environmentObject(recorder)
+                .environmentObject(library)
+        } label: {
+            HStack(spacing: 5) {
+                Circle()
+                    .fill(recorder.isRecording ? Color.red : Color.secondary)
+                    .frame(width: 8, height: 8)
+                Text("Mockingbird")
+            }
+        }
+        .menuBarExtraStyle(.window)
+    }
+}
