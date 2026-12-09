@@ -90,6 +90,19 @@ struct TranscriptionSettingsView: View {
             .background(.background, in: RoundedRectangle(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.quaternary))
 
+            Toggle("Automatically identify speakers after transcription", isOn: $recorder.speakerDiarizationEnabled)
+                .toggleStyle(.switch)
+            Text("Uses a local Core ML diarization model to detect who spoke when. The first run downloads and compiles the model; speaker names can be corrected in the transcript.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let diarizationMessage = recorder.diarizationMessage {
+                Text(diarizationMessage)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+            }
+
             if let message = recorder.transcriptionMessage {
                 Text(message)
                     .font(.footnote)
