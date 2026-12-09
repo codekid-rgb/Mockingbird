@@ -12,6 +12,8 @@ struct MenuBarPanel: View {
     }
     @EnvironmentObject private var recorder: RecordingManager
     @EnvironmentObject private var library: SessionLibrary
+    @State private var title = ""
+    @State private var subject = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -36,12 +38,26 @@ struct MenuBarPanel: View {
                 }
             }
 
+            if !recorder.isRecording {
+                TextField("Lecture title", text: $title)
+                    .textFieldStyle(.roundedBorder)
+                TextField("Subject", text: $subject)
+                    .textFieldStyle(.roundedBorder)
+            }
+
             Button(recorder.isRecording ? "Stop recording" : "Start recording") {
                 if recorder.isRecording {
                     recorder.stopRecording()
                     library.refresh()
                 } else {
-                    recorder.startRecording()
+                    recorder.startRecording(
+                        title: title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                            ? "Untitled lecture" : title,
+                        subject: subject.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                            ? "Unsorted" : subject
+                    )
+                    title = ""
+                    subject = ""
                 }
             }
             .keyboardShortcut(.space, modifiers: [])
