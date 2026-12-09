@@ -279,7 +279,8 @@ struct MainWindow: View {
     }
 
     private func sessionDetail(_ session: LectureSession) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
             if let message = recorder.errorMessage {
                 Text(message)
                     .font(.callout)
@@ -498,6 +499,7 @@ struct MainWindow: View {
                     }
                     .padding(.vertical, 6)
                 }
+                .frame(maxHeight: 360)
             } else {
                 VStack(alignment: .leading, spacing: 12) {
                     ContentUnavailableView(
@@ -520,9 +522,11 @@ struct MainWindow: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             Spacer(minLength: 0)
+            }
+            .padding(24)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
         }
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private static func timestamp(_ seconds: Double) -> String {
