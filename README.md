@@ -2,9 +2,25 @@
 
 A local-first macOS class companion. Mockingbird records permitted classes, transcribes speech on-device, organizes editable Markdown notes, and makes past classes searchable.
 
-## Status
+## Current features
 
-The repository is being bootstrapped as a native Swift application. The initial milestone establishes the macOS app shell, menu-bar status, local audio capture, and recoverable session storage. The current transcription milestone adds Apple's on-device SpeechAnalyzer post-recording file pipeline, an offline speech-asset preparation action, timestamped transcript viewing, full-text search across transcripts and notes, a separate editable Markdown notes document for every class, and Markdown/JSON/plain-text export. Original audio can also be played back in the class detail view with a seekable timeline, adjustable playback speed from 0.75× to 2×, and transcript timestamps that jump directly to their corresponding audio positions. Recordings can be exported, class folders can be opened directly in Finder, and classes can be deleted with their associated local files. A Settings pane lets users choose English (Canada), English (United States), or French (Canada) for speech recognition. The menu-bar panel can start a recording with a title and subject without opening the main window. The session library groups classes by subject and supports deleting a class and its local files with an explicit confirmation; titles and subjects can be edited after recording, and recordings show elapsed time. Failed or interrupted transcription can be retried while the original audio remains available. Completed recordings are transcribed automatically when the model is available. Live partial transcription, speaker diarization, local language models, and note intelligence remain subsequent milestones.
+- Native SwiftUI macOS app with a menu-bar capture panel and persistent red recording indicator.
+- Dashboard with class-library statistics, recent classes, and a prominent new-class recording workflow.
+- Class library grouped by subject, with search across class names, subjects, transcripts, and notes.
+- Local microphone capture to CAF audio, session metadata, interrupted-recording recovery, and cleanup if recording setup fails.
+- Automatic post-recording transcription using Apple's on-device SpeechAnalyzer / SpeechTranscriber on macOS 26 or later.
+- Offline speech-asset preparation and language selection for English (Canada), English (United States), and French (Canada).
+- Separate Overview, Notes, and Transcript workspaces for each class.
+- Editable class metadata and Markdown notes.
+- Timestamped transcript segments; selecting a timestamp starts playback at that point.
+- In-app audio playback, seekable timeline, 15-second rewind, 30-second skip, and playback rates from 0.5× to 2×.
+- Transcript search, Markdown/JSON/plain-text transcript export, notes export, and original audio export.
+- Open class folders in Finder and delete classes with an explicit confirmation.
+- Local storage errors and transcription progress/status are surfaced in the UI.
+
+## Planned milestones
+
+Live partial transcription during recording, speaker diarization and speaker renaming, richer transcript/topic navigation, local language-model summaries and study materials, and question answering across class notes are not yet implemented. The current transcription pipeline runs after a recording is stopped; the app does not claim to identify speakers or generate AI interpretations.
 
 ## Requirements
 
@@ -32,11 +48,11 @@ The generated `.app` is unsigned. Signing and notarization are release tasks.
 
 ## Data and privacy
 
-All session data is stored locally under:
+All class data is stored locally under:
 
 `~/Library/Application Support/Mockingbird/Sessions/`
 
-A session stores its audio and metadata locally. No audio is uploaded. The app shows a persistent red recording indicator in the menu bar while capture is active.
+Each class has its own folder containing the original audio, metadata, transcript files (when available), and editable `notes.md`. No audio is uploaded. The app shows a persistent red recording indicator in the menu bar while capture is active.
 
 Recording must only be used where permitted by applicable law, school policy, and the people involved. Mockingbird relies on macOS microphone permission and does not add a separate per-class confirmation prompt.
 
