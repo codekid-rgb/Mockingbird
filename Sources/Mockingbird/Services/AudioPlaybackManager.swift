@@ -9,7 +9,7 @@ final class AudioPlaybackManager: NSObject, ObservableObject, AVAudioPlayerDeleg
     @Published var errorMessage: String?
 
     private var player: AVAudioPlayer?
-    private(set)) var audioURL: URL?
+    private(set) var audioURL: URL?
 
     var currentTime: TimeInterval {
         player?.currentTime ?? 0
