@@ -13,6 +13,7 @@ struct StudyAssistantView: View {
     @State private var answer = ""
     @State private var status: String?
     @State private var isAnswering = false
+    @State private var retrievedSources: [StudySource] = []
 
     private var model: LocalLanguageModelService { LocalLanguageModelService() }
 
@@ -59,10 +60,35 @@ struct StudyAssistantView: View {
             if !answer.isEmpty {
                 Divider()
                 ScrollView {
-                    Text(answer)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .textSelection(.enabled)
-                        .padding(.vertical, 4)
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text(answer)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .textSelection(.enabled)
+                            .padding(.vertical, 4)
+
+                        if !retrievedSources.isEmpty {
+                            Divider()
+                            VStack(alignment: .leading, spacing: 9) {
+                                Text("Retrieved class evidence")
+                                    .font(.headline)
+                                ForEach(retrievedSources.prefix(8)) { source in
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(source.label)
+                                            .font(.caption.weight(.semibold))
+                                            .foregroundStyle(.secondary)
+                                        Text(source.text)
+                                            .font(.caption)
+                                            .textSelection(.enabled)
+                                            .lineLimit(4)
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(10)
+                                    .background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 9))
+                                }
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             } else if !isAnswering {
                 ContentUnavailableView(
@@ -84,6 +110,7 @@ struct StudyAssistantView: View {
         isAnswering = true
         answer = ""
         status = nil
+        retrievedSources = []
 
         Task {
             do {
@@ -93,6 +120,7 @@ struct StudyAssistantView: View {
                     isAnswering = false
                     return
                 }
+                retrievedSources = sources
                 let context = sources.map { "[\($0.label)]\n\($0.text)" }.joined(separator: "\n\n")
                 answer = try await model.answer(trimmed, sources: context)
             } catch {
