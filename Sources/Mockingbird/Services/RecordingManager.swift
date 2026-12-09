@@ -38,7 +38,7 @@ final class RecordingManager: ObservableObject {
 
     init() {
         transcriptionLocaleIdentifier = UserDefaults.standard.string(forKey: "transcriptionLocaleIdentifier") ?? "en-CA"
-        speakerDiarizationEnabled = UserDefaults.standard.object(forKey: "speakerDiarizationEnabled") as? Bool ?? false
+        speakerDiarizationEnabled = UserDefaults.standard.object(forKey: "speakerDiarizationEnabled") as? Bool ?? true
         do {
             store = try SessionStore()
         } catch {
