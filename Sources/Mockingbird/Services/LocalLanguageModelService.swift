@@ -10,7 +10,7 @@ struct LocalLanguageModelService {
         var errorDescription: String? {
             switch self {
             case .invalidEndpoint:
-                return "Enter a valid local Ollama URL, such as http://127.0.0.1:11434."
+                return "Enter a valid OpenAI-compatible model server URL, such as http://127.0.0.1:8081."
             case .invalidResponse:
                 return "The local model returned an unexpected response."
             case .server(let message):
@@ -47,7 +47,7 @@ struct LocalLanguageModelService {
                 ["role": "system", "content": system],
                 ["role": "user", "content": prompt]
             ],
-            "options": ["temperature": 0.2]
+            "temperature": 0.2
         ])
 
         let (data, response) = try await URLSession.shared.data(for: request)
