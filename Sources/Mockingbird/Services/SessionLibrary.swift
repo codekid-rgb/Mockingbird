@@ -32,6 +32,15 @@ final class SessionLibrary: ObservableObject {
         refresh()
     }
 
+    func notes(for session: LectureSession) -> String {
+        store?.loadNotes(for: session) ?? ""
+    }
+
+    func saveNotes(_ notes: String, for session: LectureSession) throws {
+        guard let store else { throw LibraryError.storageUnavailable }
+        try store.writeNotes(notes, for: session)
+    }
+
     func transcript(for session: LectureSession) -> TranscriptDocument? {
         if let cached = transcriptCache[session.id] { return cached }
         guard let loaded = store?.loadTranscript(for: session) else { return nil }
@@ -50,7 +59,10 @@ final class SessionLibrary: ObservableObject {
             session.subject.localizedCaseInsensitiveContains(query) {
             return true
         }
-        return transcript(for: session)?.plainText.localizedCaseInsensitiveContains(query) ?? false
+        if transcript(for: session)?.plainText.localizedCaseInsensitiveContains(query) == true {
+            return true
+        }
+        return notes(for: session).localizedCaseInsensitiveContains(query)
     }
 
     func markInterruptedRecordingSessions() {
