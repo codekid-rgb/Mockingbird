@@ -52,6 +52,7 @@ struct MainWindow: View {
                                         sessionPendingDeletion = session
                                         showDeleteConfirmation = true
                                     }
+                                    .disabled(session.state == .recording || recorder.isTranscribing)
                                 }
                             }
                         }
@@ -108,7 +109,9 @@ struct MainWindow: View {
     }
 
     private func deletePendingSession() {
-        guard let session = sessionPendingDeletion else { return }
+        guard let session = sessionPendingDeletion,
+              session.state != .recording,
+              !recorder.isTranscribing else { return }
         if let audioURL = library.audioURL(for: session), playback.audioURL == audioURL {
             playback.stop()
         }
@@ -397,10 +400,21 @@ struct MainWindow: View {
                     LazyVStack(alignment: .leading, spacing: 12) {
                         ForEach(transcript.segments) { segment in
                             HStack(alignment: .top, spacing: 12) {
-                                Text(Self.timestamp(segment.startSeconds))
+                                if let audioURL = library.audioURL(for: session) {
+                                    Button(Self.timestamp(segment.startSeconds)) {
+                                        playback.seek(to: segment.startSeconds, in: audioURL)
+                                    }
+                                    .buttonStyle(.plain)
                                     .font(.system(.caption, design: .monospaced))
                                     .foregroundStyle(.secondary)
                                     .frame(width: 64, alignment: .trailing)
+                                    .help("Jump to this point in the recording")
+                                } else {
+                                    Text(Self.timestamp(segment.startSeconds))
+                                        .font(.system(.caption, design: .monospaced))
+                                        .foregroundStyle(.secondary)
+                                        .frame(width: 64, alignment: .trailing)
+                                }
                                 Text(segment.text)
                                     .textSelection(.enabled)
                                     .frame(maxWidth: .infinity, alignment: .leading)
