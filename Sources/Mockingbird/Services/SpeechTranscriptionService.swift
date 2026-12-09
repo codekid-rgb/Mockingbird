@@ -47,7 +47,7 @@ struct SpeechTranscriptionService {
         sessionID: UUID,
         localeIdentifier: String = "en-CA"
     ) async throws -> TranscriptDocument {
-        guard #available(macOS 27.0, *) else {
+        guard #available(macOS 26.0, *) else {
             throw TranscriptionError.unsupportedOperatingSystem
         }
         guard SpeechTranscriber.isAvailable else {
@@ -75,7 +75,7 @@ struct SpeechTranscriptionService {
             for try await result in transcriber.results {
                 let text = String(result.text.characters)
                     .trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !text.isEmpty else { continue }
+                guard result.isFinal, !text.isEmpty else { continue }
                 segments.append(
                     TranscriptSegment(
                         startSeconds: CMTimeGetSeconds(result.range.start),
