@@ -29,9 +29,10 @@ struct MockingbirdApp: App {
                 .environmentObject(playback)
         } label: {
             HStack(spacing: 5) {
+                MockingbirdBrandMark(size: 16)
                 Circle()
                     .fill(recorder.isRecording ? Color.red : Color.secondary)
-                    .frame(width: 8, height: 8)
+                    .frame(width: 7, height: 7)
                 Text("Mockingbird")
             }
         }
