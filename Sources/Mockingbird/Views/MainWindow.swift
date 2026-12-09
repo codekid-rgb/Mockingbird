@@ -71,8 +71,27 @@ struct MainWindow: View {
                         .frame(maxWidth: 460)
                 }
 
+                if !recorder.isRecording && !recorder.isTranscribing && !recorder.isPreparingSpeechAssets {
+                    Button("Prepare speech recognition for offline use") {
+                        recorder.prepareSpeechAssets()
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(recorder.speechAssetsReady)
+                }
+                if recorder.isTranscribing || recorder.isPreparingSpeechAssets {
+                    ProgressView()
+                        .controlSize(.small)
+                }
+                if let status = recorder.transcriptionMessage {
+                    Text(status)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: 460)
+                }
+
                 Divider().frame(maxWidth: 420)
-                Text("Audio is stored locally. Transcription and note generation are the next milestone.")
+                Text("Audio and transcripts stay on this Mac. Speech recognition uses Apple's on-device SpeechAnalyzer.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
