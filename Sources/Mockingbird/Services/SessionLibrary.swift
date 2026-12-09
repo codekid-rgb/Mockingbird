@@ -62,6 +62,21 @@ final class SessionLibrary: ObservableObject {
         return loaded
     }
 
+    func saveTranscript(_ transcript: TranscriptDocument, for session: LectureSession) throws {
+        guard let store else { throw LibraryError.storageUnavailable }
+        try store.writeTranscript(transcript, for: session)
+        transcriptCache[session.id] = transcript
+    }
+
+    func summary(for session: LectureSession) -> String? {
+        store?.loadSummary(for: session)
+    }
+
+    func saveSummary(_ summary: String, for session: LectureSession) throws {
+        guard let store else { throw LibraryError.storageUnavailable }
+        try store.writeSummary(summary, for: session)
+    }
+
     func directoryURL(for session: LectureSession) -> URL? {
         guard let store else { return nil }
         let url = store.directory(for: session)
