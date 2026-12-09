@@ -5,6 +5,7 @@ private enum ClassDetailSection: String, CaseIterable, Identifiable {
     case overview = "Overview"
     case notes = "Notes"
     case transcript = "Transcript"
+    case summary = "AI Summary"
 
     var id: String { rawValue }
 
@@ -13,6 +14,7 @@ private enum ClassDetailSection: String, CaseIterable, Identifiable {
         case .overview: "slider.horizontal.3"
         case .notes: "note.text"
         case .transcript: "text.alignleft"
+        case .summary: "sparkles"
         }
     }
 }
@@ -35,6 +37,9 @@ struct MainWindow: View {
     @State private var transcriptSearch = ""
     @State private var sessionPendingDeletion: LectureSession?
     @State private var showDeleteConfirmation = false
+    @State private var showStudyAssistant = false
+    @State private var isGeneratingSummary = false
+    @State private var summaryMessage: String?
 
     private var filteredSessions: [LectureSession] {
         guard !searchText.isEmpty else { return library.sessions }
@@ -97,6 +102,10 @@ struct MainWindow: View {
         } message: {
             Text("This permanently deletes the recording, transcript, notes, and class details from this Mac.")
         }
+        .sheet(isPresented: $showStudyAssistant) {
+            StudyAssistantView()
+                .environmentObject(library)
+        }
     }
 
     private var sidebar: some View {
@@ -116,6 +125,13 @@ struct MainWindow: View {
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
+                    Button {
+                        showStudyAssistant = true
+                    } label: {
+                        Image(systemName: "sparkles")
+                    }
+                    .buttonStyle(.borderless)
+                    .help("Ask questions across your classes")
                     SettingsLink {
                         Image(systemName: "gearshape")
                     }
@@ -411,6 +427,28 @@ struct MainWindow: View {
                     .monospacedDigit()
                     .foregroundStyle(.red)
             }
+            if !recorder.liveTranscript.isEmpty {
+                VStack(alignment: .leading, spacing: 7) {
+                    HStack {
+                        Label("LIVE TRANSCRIPT", systemImage: "waveform")
+                            .font(.caption.weight(.bold))
+                            .tracking(0.7)
+                        Spacer()
+                        if recorder.isLiveTranscribing { ProgressView().controlSize(.mini) }
+                    }
+                    Text(recorder.liveTranscript)
+                        .font(.callout)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if let message = recorder.liveTranscriptionMessage {
+                        Text(message).font(.caption2).foregroundStyle(.secondary)
+                    }
+                }
+                .padding(12)
+                .background(.background, in: RoundedRectangle(cornerRadius: 11))
+            } else if let message = recorder.liveTranscriptionMessage {
+                Text(message).font(.caption).foregroundStyle(.secondary)
+            }
             HStack {
                 Text("Keep Mockingbird open while recording.")
                     .font(.caption)
@@ -556,6 +594,8 @@ struct MainWindow: View {
                     notesSection(session)
                 case .transcript:
                     transcriptSection(session)
+                case .summary:
+                    summarySection(session)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -665,6 +705,7 @@ struct MainWindow: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Button("Open transcript") { selectedSection = .transcript }
+                        Button("AI summary") { selectedSection = .summary }
                     }
                     .padding(14)
                     .background(.background, in: RoundedRectangle(cornerRadius: 12))
@@ -894,6 +935,17 @@ struct MainWindow: View {
                                     .foregroundStyle(.tint)
                                     .frame(width: 72, alignment: .trailing)
                                     .help("Jump to this point in the recording")
+                                    Menu {
+                                        Button("No speaker") { setSpeakerLabel(nil, for: segment, in: transcript, session: session) }
+                                        ForEach(["Instructor", "Speaker 1", "Speaker 2", "Speaker 3"], id: \.self) { name in
+                                            Button(name) { setSpeakerLabel(name, for: segment, in: transcript, session: session) }
+                                        }
+                                    } label: {
+                                        Label(segment.speakerLabel ?? "Speaker", systemImage: "person")
+                                            .font(.caption2)
+                                            .foregroundStyle(segment.speakerLabel == nil ? Color.secondary : Color.accentColor)
+                                    }
+                                    .menuStyle(.borderlessButton)
                                     Text(segment.text)
                                         .textSelection(.enabled)
                                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -933,6 +985,90 @@ struct MainWindow: View {
             }
         }
         .padding(24)
+    }
+
+    private func summarySection(_ session: LectureSession) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                sectionHeading("AI class summary", subtitle: "Generated locally from this class transcript. The original transcript and audio remain unchanged.")
+                Spacer()
+                if isGeneratingSummary {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Button {
+                        generateSummary(for: session)
+                    } label: {
+                        Label(library.summary(for: session) == nil ? "Generate summary" : "Regenerate", systemImage: "sparkles")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(library.transcript(for: session) == nil)
+                }
+            }
+            if let summary = library.summary(for: session) {
+                HStack {
+                    Spacer()
+                    ShareLink(item: summary) {
+                        Label("Export summary", systemImage: "square.and.arrow.up")
+                    }
+                }
+                ScrollView {
+                    Text(summary)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(16)
+                }
+                .background(.background, in: RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.quaternary))
+            } else {
+                ContentUnavailableView(
+                    "No summary yet",
+                    systemImage: "sparkles",
+                    description: Text(library.transcript(for: session) == nil
+                        ? "Create a transcript first. Summaries are generated from the saved transcript."
+                        : "Generate a structured study summary using your local language model.")
+                )
+            }
+            if let summaryMessage {
+                Text(summaryMessage)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(24)
+    }
+
+    private func generateSummary(for session: LectureSession) {
+        guard let transcript = library.transcript(for: session), !isGeneratingSummary else { return }
+        isGeneratingSummary = true
+        summaryMessage = "Sending transcript to the local model…"
+        Task {
+            do {
+                let summary = try await LocalLanguageModelService().summarize(
+                    transcript.plainText,
+                    title: session.title,
+                    subject: session.subject
+                )
+                try library.saveSummary(summary, for: session)
+                summaryMessage = "Saved locally as summary.md."
+            } catch {
+                summaryMessage = "\(error.localizedDescription) Check that Ollama is running and the configured model is installed."
+            }
+            isGeneratingSummary = false
+        }
+    }
+
+    private func setSpeakerLabel(_ label: String?, for segment: TranscriptSegment,
+                                 in transcript: TranscriptDocument, session: LectureSession) {
+        var updated = transcript
+        guard let index = updated.segments.firstIndex(where: { $0.id == segment.id }) else { return }
+        updated.segments[index].speakerLabel = label
+        do {
+            try library.saveTranscript(updated, for: session)
+        } catch {
+            recorder.errorMessage = "Could not save speaker label: \(error.localizedDescription)"
+        }
     }
 
     private func sectionHeading(_ title: String, subtitle: String) -> some View {
