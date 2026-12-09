@@ -12,6 +12,7 @@ final class RecordingManager: ObservableObject {
     private var audioFile: AVAudioFile?
     private var store: SessionStore?
     private var sleepAssertion: NSObjectProtocol?
+    private var audioWriteMonitor: AudioWriteMonitor?
 
     init() {
         do {
@@ -67,13 +68,14 @@ final class RecordingManager: ObservableObject {
 
             let fileURL = store.audioURL(for: session)
             let file = try AVAudioFile(forWriting: fileURL, settings: format.settings)
+            let writeMonitor = AudioWriteMonitor()
             audioFile = file
+            audioWriteMonitor = writeMonitor
             input.installTap(onBus: 0, bufferSize: 4096, format: format) { buffer, _ in
                 do {
                     try file.write(from: buffer)
                 } catch {
-                    // The audio file remains recoverable up to the last successfully written buffer.
-                    // A later health-check can surface detailed write failures to the UI.
+                    writeMonitor.record(error)
                 }
             }
 
@@ -98,6 +100,8 @@ final class RecordingManager: ObservableObject {
         engine.stop()
         engine.inputNode.removeTap(onBus: 0)
         audioFile = nil
+        let writeFailure = audioWriteMonitor?.failureDescription
+        audioWriteMonitor = nil
         if let sleepAssertion {
             ProcessInfo.processInfo.endActivity(sleepAssertion)
             self.sleepAssertion = nil
@@ -112,6 +116,9 @@ final class RecordingManager: ObservableObject {
         }
         currentSession = nil
         isRecording = false
+        if let writeFailure {
+            errorMessage = "Recording stopped because audio could not be written: \(writeFailure)"
+        }
     }
 
     func recoverInterruptedSessions() {
@@ -122,6 +129,25 @@ final class RecordingManager: ObservableObject {
         for var session in store.loadAll() where session.state == .recording {
             session.state = .interrupted
             try? store.write(session)
+        }
+    }
+
+    private final class AudioWriteMonitor {
+        private let lock = NSLock()
+        private var storedFailure: String?
+
+        func record(_ error: Error) {
+            lock.lock()
+            defer { lock.unlock() }
+            if storedFailure == nil {
+                storedFailure = error.localizedDescription
+            }
+        }
+
+        var failureDescription: String? {
+            lock.lock()
+            defer { lock.unlock() }
+            return storedFailure
         }
     }
 
