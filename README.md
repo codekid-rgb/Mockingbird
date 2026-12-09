@@ -4,7 +4,7 @@ A local-first macOS lecture companion. Mockingbird records permitted classes, tr
 
 ## Status
 
-The repository is being bootstrapped as a native Swift application. The initial milestone establishes the macOS app shell, menu-bar status, local audio capture, and recoverable session storage. Speech transcription, speaker diarization, local language models, and note intelligence are subsequent milestones.
+The repository is being bootstrapped as a native Swift application. The initial milestone establishes the macOS app shell, menu-bar status, local audio capture, and recoverable session storage. The current transcription milestone adds Apple's on-device SpeechAnalyzer file pipeline and Markdown/JSON transcript export. Live partial transcription, speaker diarization, local language models, and note intelligence remain subsequent milestones.
 
 ## Requirements
 
