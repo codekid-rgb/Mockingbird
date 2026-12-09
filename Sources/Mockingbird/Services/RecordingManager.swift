@@ -41,6 +41,9 @@ final class RecordingManager: ObservableObject {
 
     func startRecording(title: String = "Untitled class", subject: String = "Unsorted") {
         guard !isRecording else { return }
+        liveTranscript = ""
+        liveTranscriptionMessage = nil
+        isLiveTranscribing = false
         guard let store else {
             errorMessage = "Local session storage is unavailable."
             return
@@ -92,9 +95,6 @@ final class RecordingManager: ObservableObject {
     private func beginCapture(store: SessionStore, title: String, subject: String) {
         guard !isRecording else { return }
         var pendingSession: LectureSession?
-        liveTranscript = ""
-        liveTranscriptionMessage = nil
-        isLiveTranscribing = false
 
         do {
             let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
