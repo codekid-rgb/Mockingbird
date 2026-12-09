@@ -14,6 +14,11 @@ struct SessionStore {
         try fileManager.createDirectory(at: rootURL, withIntermediateDirectories: true)
     }
 
+    init(rootURL: URL, fileManager: FileManager = .default) throws {
+        self.rootURL = rootURL
+        try fileManager.createDirectory(at: rootURL, withIntermediateDirectories: true)
+    }
+
     func directory(for session: LectureSession) -> URL {
         rootURL.appendingPathComponent(session.folderName, isDirectory: true)
     }
