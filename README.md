@@ -15,7 +15,7 @@ A local-first macOS class companion. Mockingbird records permitted classes, tran
 - Editable class metadata and Markdown notes.
 - Timestamped transcript segments; selecting a timestamp starts playback at that point.
 - Speaker labels can be assigned and corrected per transcript segment. Automatic speaker diarization is not yet implemented.
-- Local Ollama integration for class summaries and cross-class question answering. Configure the local endpoint and model in Settings; no hosted AI service is used.
+- Local OpenAI-compatible inference integration (llama.cpp or Ollama) for class summaries and cross-class question answering. Configure the endpoint and model in Settings; no hosted AI service is used.
 - Cross-class Q&A retrieves relevant excerpts from saved transcripts and notes and asks the local model to answer with class/date/timestamp citations. It reports when the library has no matching excerpts.
 - In-app audio playback, seekable timeline, 15-second rewind, 30-second skip, and playback rates from 0.5× to 2×.
 - Transcript search, Markdown/JSON/plain-text transcript export, summary and notes export, and original audio export.
@@ -26,7 +26,7 @@ A local-first macOS class companion. Mockingbird records permitted classes, tran
 
 Live partial captions use the macOS Speech Recognition permission and request on-device recognition. If the system does not support on-device recognition for the chosen locale, recording continues and the limitation is shown; post-recording transcription remains available.
 
-Local summaries and cross-class Q&A require [Ollama](https://ollama.com/) running on this Mac and a model already pulled locally. The default endpoint is `http://127.0.0.1:11434`; the default model setting is `qwen3.5:9b`. You can change both in Mockingbird Settings. The model is not bundled with the app.
+Local summaries and cross-class Q&A require an OpenAI-compatible inference server (for example, llama.cpp's server or Ollama's OpenAI-compatible API) with a model loaded. The default endpoint is `http://127.0.0.1:8081`; the default model label is `local-model`. Change both in Mockingbird Settings. The server can run on this Mac or on another computer on your private LAN; for a LAN server, enter that machine's reachable address. The model is not bundled with the app.
 
 Speaker labels are currently human-assigned per segment. Automatic speaker diarization (detecting speaker changes without user input) remains a separate model-backed milestone; the UI does not pretend that manual labels are automatic identification.
 
