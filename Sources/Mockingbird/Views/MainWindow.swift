@@ -190,9 +190,15 @@ struct MainWindow: View {
     }
 
     private func classRow(_ session: LectureSession) -> some View {
-        HStack(spacing: 9) {
-            Image(systemName: session.state == .completed ? "checkmark.circle.fill" : "clock")
-                .foregroundStyle(session.state == .completed ? .green : .secondary)
+        let stateSymbol = session.state == .completed
+            ? "checkmark.circle.fill"
+            : session.state == .recording ? "record.circle.fill" : "exclamationmark.circle"
+        let stateColor: Color = session.state == .completed
+            ? .green
+            : session.state == .recording ? .red : .secondary
+        return HStack(spacing: 9) {
+            Image(systemName: stateSymbol)
+                .foregroundStyle(stateColor)
                 .font(.callout)
             VStack(alignment: .leading, spacing: 3) {
                 Text(session.title)
