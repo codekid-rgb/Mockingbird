@@ -7,7 +7,12 @@ final class RecordingManager: ObservableObject {
     @Published private(set) var isRecording = false
     @Published private(set) var currentSession: LectureSession?
     @Published var errorMessage: String?
+    @Published private(set) var isTranscribing = false
+    @Published private(set) var isPreparingSpeechAssets = false
+    @Published private(set) var speechAssetsReady = false
+    @Published var transcriptionMessage: String?
 
+    private let transcriptionService = SpeechTranscriptionService()
     private let engine = AVAudioEngine()
     private var audioFile: AVAudioFile?
     private var store: SessionStore?
