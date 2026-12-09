@@ -2,12 +2,33 @@ import SwiftUI
 
 struct TranscriptionSettingsView: View {
     @EnvironmentObject private var recorder: RecordingManager
+    @AppStorage("localLLMEndpoint") private var localLLMEndpoint = "http://127.0.0.1:11434"
+    @AppStorage("localLLMModel") private var localLLMModel = "qwen3.5:9b"
+    @State private var modelTestMessage: String?
+    @State private var isTestingModel = false
 
     private var languageName: String {
         switch recorder.transcriptionLocaleIdentifier {
         case "en-US": "English (United States)"
         case "fr-CA": "French (Canada)"
         default: "English (Canada)"
+        }
+    }
+
+    private func testLocalModel() {
+        isTestingModel = true
+        modelTestMessage = "Connecting to Ollama…"
+        Task {
+            do {
+                _ = try await LocalLanguageModelService().generate(
+                    system: "Reply with the single word READY.",
+                    prompt: "Reply with READY."
+                )
+                modelTestMessage = "Connected. The local model responded."
+            } catch {
+                modelTestMessage = error.localizedDescription
+            }
+            isTestingModel = false
         }
     }
 
@@ -77,7 +98,36 @@ struct TranscriptionSettingsView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            Label("Audio and transcripts remain on this Mac. Apple’s speech recognition processes recordings on-device when supported.", systemImage: "lock.shield")
+            Divider()
+
+            VStack(alignment: .leading, spacing: 10) {
+                Label("Local language model", systemImage: "cpu")
+                    .font(.headline)
+                Text("Mockingbird connects to Ollama on this Mac. Install Ollama and pull a model before generating summaries or asking questions across classes.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                TextField("Ollama URL", text: $localLLMEndpoint)
+                    .textFieldStyle(.roundedBorder)
+                TextField("Model name (for example qwen3.5:9b)", text: $localLLMModel)
+                    .textFieldStyle(.roundedBorder)
+                HStack {
+                    if let modelTestMessage {
+                        Text(modelTestMessage)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                    }
+                    Spacer()
+                    Button(isTestingModel ? "Testing…" : "Test local model") {
+                        testLocalModel()
+                    }
+                    .disabled(isTestingModel || localLLMModel.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+
+            Label("Audio, transcripts, summaries, and questions stay on this Mac. The configured model is called through the local Ollama service.", systemImage: "lock.shield")
+
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
