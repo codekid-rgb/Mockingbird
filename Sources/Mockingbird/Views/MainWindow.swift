@@ -10,10 +10,7 @@ struct MainWindow: View {
 
     private var filteredSessions: [LectureSession] {
         guard !searchText.isEmpty else { return library.sessions }
-        return library.sessions.filter {
-            $0.title.localizedCaseInsensitiveContains(searchText) ||
-            $0.subject.localizedCaseInsensitiveContains(searchText)
-        }
+        return library.sessions.filter { library.matches($0, query: searchText) }
     }
 
     private var selectedSession: LectureSession? {
@@ -40,7 +37,7 @@ struct MainWindow: View {
                 }
             }
             .listStyle(.sidebar)
-            .searchable(text: $searchText, prompt: "Search lectures")
+            .searchable(text: $searchText, prompt: "Search titles, subjects, transcripts")
             .navigationTitle("Mockingbird")
             .toolbar {
                 ToolbarItem {
@@ -157,10 +154,22 @@ struct MainWindow: View {
                 }
                 Spacer()
                 if let transcript = library.transcript(for: session) {
-                    ShareLink(item: transcript.markdown) {
-                        Label("Export Markdown", systemImage: "square.and.arrow.up")
+                    Menu {
+                        ShareLink(item: transcript.markdown) {
+                            Label("Markdown", systemImage: "doc.text")
+                        }
+                        if let json = transcript.json {
+                            ShareLink(item: json) {
+                                Label("JSON", systemImage: "curlybraces")
+                            }
+                        }
+                        ShareLink(item: transcript.plainText) {
+                            Label("Plain text", systemImage: "text.alignleft")
+                        }
+                    } label: {
+                        Label("Export", systemImage: "square.and.arrow.up")
                     }
-                    .buttonStyle(.bordered)
+                    .menuStyle(.borderedButton)
                 }
             }
 
