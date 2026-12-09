@@ -65,6 +65,7 @@ final class RecordingManager: ObservableObject {
 
     private func beginCapture(store: SessionStore, title: String, subject: String) {
         guard !isRecording else { return }
+        var pendingSession: LectureSession?
 
         do {
             let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -73,6 +74,7 @@ final class RecordingManager: ObservableObject {
                 title: cleanTitle.isEmpty ? "Untitled class" : cleanTitle,
                 subject: cleanSubject.isEmpty ? "Unsorted" : cleanSubject
             )
+            pendingSession = session
             let directory = store.directory(for: session)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try store.write(session)
@@ -107,8 +109,12 @@ final class RecordingManager: ObservableObject {
             errorMessage = nil
             transcriptionMessage = nil
         } catch {
+            engine.stop()
             engine.inputNode.removeTap(onBus: 0)
             audioFile = nil
+            if let pendingSession {
+                try? store.delete(pendingSession)
+            }
             errorMessage = "Could not start recording: \(error.localizedDescription)"
         }
     }
