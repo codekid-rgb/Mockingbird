@@ -6,6 +6,7 @@ import Foundation
 final class AudioPlaybackManager: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published private(set) var isPlaying = false
     @Published private(set) var duration: TimeInterval = 0
+    @Published private(set) var playbackRate: Float = 1.0
     @Published var errorMessage: String?
 
     private var player: AVAudioPlayer?
@@ -33,6 +34,8 @@ final class AudioPlaybackManager: NSObject, ObservableObject, AVAudioPlayerDeleg
         do {
             let newPlayer = try AVAudioPlayer(contentsOf: url)
             newPlayer.delegate = self
+            newPlayer.enableRate = true
+            newPlayer.rate = playbackRate
             guard newPlayer.prepareToPlay(), newPlayer.play() else {
                 errorMessage = "The audio file could not be prepared for playback."
                 return
@@ -53,6 +56,8 @@ final class AudioPlaybackManager: NSObject, ObservableObject, AVAudioPlayerDeleg
             do {
                 let newPlayer = try AVAudioPlayer(contentsOf: url)
                 newPlayer.delegate = self
+                newPlayer.enableRate = true
+                newPlayer.rate = playbackRate
                 guard newPlayer.prepareToPlay() else {
                     errorMessage = "The audio file could not be prepared for playback."
                     return
@@ -67,6 +72,12 @@ final class AudioPlaybackManager: NSObject, ObservableObject, AVAudioPlayerDeleg
             }
         }
         seek(to: time)
+    }
+
+    func setPlaybackRate(_ rate: Float) {
+        let supportedRate = min(max(rate, 0.5), 2.0)
+        playbackRate = supportedRate
+        player?.rate = supportedRate
     }
 
     func seek(to time: TimeInterval) {
