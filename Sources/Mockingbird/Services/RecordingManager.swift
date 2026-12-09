@@ -1,6 +1,7 @@
 import AVFoundation
 import Combine
 import Foundation
+import Speech
 
 @MainActor
 final class RecordingManager: ObservableObject {
@@ -8,6 +9,9 @@ final class RecordingManager: ObservableObject {
     @Published private(set) var currentSession: LectureSession?
     @Published var errorMessage: String?
     @Published private(set) var isTranscribing = false
+    @Published private(set) var isLiveTranscribing = false
+    @Published private(set) var liveTranscript = ""
+    @Published var liveTranscriptionMessage: String?
     @Published private(set) var isPreparingSpeechAssets = false
     @Published private(set) var speechAssetsReady = false
     @Published var transcriptionMessage: String?
@@ -24,6 +28,7 @@ final class RecordingManager: ObservableObject {
     private var store: SessionStore?
     private var sleepAssertion: NSObjectProtocol?
     private var audioWriteMonitor: AudioWriteMonitor?
+    private var liveTranscriptionService: LiveTranscriptionService?
 
     init() {
         transcriptionLocaleIdentifier = UserDefaults.standard.string(forKey: "transcriptionLocaleIdentifier") ?? "en-CA"
@@ -44,7 +49,7 @@ final class RecordingManager: ObservableObject {
         let permission = AVCaptureDevice.authorizationStatus(for: .audio)
         switch permission {
         case .authorized:
-            beginCapture(store: store, title: title, subject: subject)
+            authorizeLiveSpeechAndBeginCapture(store: store, title: title, subject: subject)
         case .notDetermined:
             AVCaptureDevice.requestAccess(for: .audio) { [weak self] granted in
                 Task { @MainActor in
@@ -63,9 +68,33 @@ final class RecordingManager: ObservableObject {
         }
     }
 
+    private func authorizeLiveSpeechAndBeginCapture(store: SessionStore, title: String, subject: String) {
+        let status = SFSpeechRecognizer.authorizationStatus()
+        guard status == .notDetermined else {
+            if status != .authorized {
+                liveTranscriptionMessage = "Live captions are unavailable until Speech Recognition permission is enabled. Recording will continue."
+            }
+            beginCapture(store: store, title: title, subject: subject)
+            return
+        }
+
+        SFSpeechRecognizer.requestAuthorization { [weak self] status in
+            Task { @MainActor in
+                guard let self else { return }
+                if status != .authorized {
+                    self.liveTranscriptionMessage = "Live captions were not authorized. Recording will continue; you can still transcribe after class."
+                }
+                self.beginCapture(store: store, title: title, subject: subject)
+            }
+        }
+    }
+
     private func beginCapture(store: SessionStore, title: String, subject: String) {
         guard !isRecording else { return }
         var pendingSession: LectureSession?
+        liveTranscript = ""
+        liveTranscriptionMessage = nil
+        isLiveTranscribing = false
 
         do {
             let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -88,6 +117,24 @@ final class RecordingManager: ObservableObject {
             let fileURL = store.audioURL(for: session)
             let file = try AVAudioFile(forWriting: fileURL, settings: format.settings)
             let writeMonitor = AudioWriteMonitor()
+            let liveService = LiveTranscriptionService()
+            do {
+                try liveService.start(localeIdentifier: transcriptionLocaleIdentifier) { [weak self] text, isFinal in
+                    guard let self else { return }
+                    if !text.isEmpty { self.liveTranscript = text }
+                    if isFinal {
+                        self.isLiveTranscribing = false
+                        self.liveTranscriptionMessage = "Live transcript captured. The full saved-audio transcript will replace it when post-processing finishes."
+                    }
+                }
+                liveTranscriptionService = liveService
+                isLiveTranscribing = true
+                liveTranscriptionMessage = "Listening and updating the transcript on this Mac…"
+            } catch {
+                liveTranscriptionService = nil
+                isLiveTranscribing = false
+                liveTranscriptionMessage = error.localizedDescription
+            }
             audioFile = file
             audioWriteMonitor = writeMonitor
             input.installTap(onBus: 0, bufferSize: 4096, format: format) { buffer, _ in
@@ -96,6 +143,7 @@ final class RecordingManager: ObservableObject {
                 } catch {
                     writeMonitor.record(error)
                 }
+                liveService.append(buffer)
             }
 
             engine.prepare()
@@ -112,6 +160,9 @@ final class RecordingManager: ObservableObject {
             engine.stop()
             engine.inputNode.removeTap(onBus: 0)
             audioFile = nil
+            liveTranscriptionService?.cancel()
+            liveTranscriptionService = nil
+            isLiveTranscribing = false
             if let pendingSession {
                 try? store.delete(pendingSession)
             }
@@ -124,6 +175,8 @@ final class RecordingManager: ObservableObject {
         engine.stop()
         engine.inputNode.removeTap(onBus: 0)
         audioFile = nil
+        liveTranscriptionService?.finish()
+        liveTranscriptionMessage = isLiveTranscribing ? "Finalizing live transcript…" : liveTranscriptionMessage
 
         let writeFailure = audioWriteMonitor?.failureDescription
         audioWriteMonitor = nil
