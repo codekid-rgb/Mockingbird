@@ -44,6 +44,14 @@ struct SessionStore {
         )
     }
 
+    func loadTranscript(for session: LectureSession) -> TranscriptDocument? {
+        let url = directory(for: session).appendingPathComponent("transcript.json")
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try? decoder.decode(TranscriptDocument.self, from: data)
+    }
+
     func transcriptURL(for session: LectureSession) -> URL {
         directory(for: session).appendingPathComponent("transcript.md")
     }
