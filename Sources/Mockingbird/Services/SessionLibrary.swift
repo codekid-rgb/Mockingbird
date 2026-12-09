@@ -34,6 +34,12 @@ final class SessionLibrary: ObservableObject {
         store?.loadTranscript(for: session)
     }
 
+    func audioURL(for session: LectureSession) -> URL? {
+        guard let store else { return nil }
+        let url = store.audioURL(for: session)
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
     func matches(_ session: LectureSession, query: String) -> Bool {
         if session.title.localizedCaseInsensitiveContains(query) ||
             session.subject.localizedCaseInsensitiveContains(query) {
