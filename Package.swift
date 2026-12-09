@@ -10,6 +10,9 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "Mockingbird",
+            dependencies: [
+                .product(name: "FluidAudio", package: "FluidAudio")
+            ],
             path: "Sources/Mockingbird"
         ),
         .testTarget(
