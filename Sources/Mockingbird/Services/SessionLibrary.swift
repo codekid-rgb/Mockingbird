@@ -22,6 +22,10 @@ final class SessionLibrary: ObservableObject {
         sessions = store.loadAll()
     }
 
+    func transcript(for session: LectureSession) -> TranscriptDocument? {
+        store?.loadTranscript(for: session)
+    }
+
     func markInterruptedRecordingSessions() {
         guard let store else { return }
         for var session in store.loadAll() where session.state == .recording {
