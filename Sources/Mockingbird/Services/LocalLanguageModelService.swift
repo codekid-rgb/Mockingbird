@@ -71,7 +71,11 @@ struct LocalLanguageModelService {
         return data
     }
 
-    func generate(system: String, prompt: String) async throws -> String {
+    func generate(
+        system: String,
+        prompt: String,
+        onToken: @MainActor (String) -> Void = { _ in }
+    ) async throws -> String {
         guard let baseURL = URL(string: endpoint),
               ["http", "https"].contains(baseURL.scheme?.lowercased() ?? ""),
               baseURL.host != nil else {
@@ -84,7 +88,7 @@ struct LocalLanguageModelService {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: [
             "model": model,
-            "stream": false,
+            "stream": true,
             "messages": [
                 ["role": "system", "content": system],
                 ["role": "user", "content": prompt]
@@ -92,26 +96,48 @@ struct LocalLanguageModelService {
             "temperature": 0.2
         ])
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (bytes, response) = try await URLSession.shared.bytes(for: request)
         guard let http = response as? HTTPURLResponse else { throw ModelError.invalidResponse }
         guard (200..<300).contains(http.statusCode) else {
-            throw ModelError.server(String(data: data, encoding: .utf8) ?? "HTTP \(http.statusCode)")
+            var body = ""
+            for try await line in bytes.lines { body += line + "\\n" }
+            throw ModelError.server(body.isEmpty ? "HTTP \\(http.statusCode)" : body)
         }
-        guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let choices = object["choices"] as? [[String: Any]],
-              let firstChoice = choices.first,
-              let message = firstChoice["message"] as? [String: Any],
-              let content = message["content"] as? String else {
-            throw ModelError.invalidResponse
+
+        var answer = ""
+        for try await line in bytes.lines {
+            guard line.hasPrefix("data:") else { continue }
+            let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
+            if payload.isEmpty || payload == "[DONE]" { continue }
+            guard let data = payload.data(using: .utf8),
+                  let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                continue
+            }
+            if let error = object["error"] as? [String: Any],
+               let message = error["message"] as? String {
+                throw ModelError.server(message)
+            }
+            guard let choices = object["choices"] as? [[String: Any]],
+                  let delta = choices.first?["delta"] as? [String: Any],
+                  let token = delta["content"] as? String,
+                  !token.isEmpty else { continue }
+            answer += token
+            await onToken(token)
         }
-        let answer = content.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !answer.isEmpty else { throw ModelError.emptyResponse }
-        return answer
+
+        let trimmed = answer.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw ModelError.emptyResponse }
+        return trimmed
     }
 
-    func summarize(_ transcript: String, title: String, subject: String) async throws -> String {
+    func summarize(
+        _ transcript: String,
+        title: String,
+        subject: String,
+        onUpdate: @MainActor (String, String) -> Void = { _, _ in }
+    ) async throws -> String {
         let characters = Array(transcript)
-        let chunkSize = 18_000
+        let chunkSize = 9_000
         let chunks = stride(from: 0, to: characters.count, by: chunkSize).map { start in
             String(characters[start..<min(start + chunkSize, characters.count)])
         }
@@ -121,20 +147,45 @@ struct LocalLanguageModelService {
         technical terms. Organize the result into: Overview, Key concepts, Important details, Questions to review.
         Mark unclear or possibly mis-transcribed material for human review.
         """
+
         if chunks.count <= 1 {
-            return try await generate(system: instructions,
-                prompt: "Class: \(title)\nSubject: \(subject)\n\nTRANSCRIPT:\n\(transcript)")
+            var output = ""
+            await onUpdate("Generating the class summary…", output)
+            return try await generate(
+                system: instructions,
+                prompt: "Class: \\(title)\\nSubject: \\(subject)\\n\\nTRANSCRIPT:\\n\\(transcript)",
+                onToken: { token in
+                    output += token
+                    onUpdate("Writing the summary…", output)
+                }
+            )
         }
+
         var partials: [String] = []
         for (index, chunk) in chunks.enumerated() {
-            let partial = try await generate(
+            var partial = ""
+            await onUpdate("Summarizing excerpt \\(index + 1) of \\(chunks.count)…", partial)
+            _ = try await generate(
                 system: "Create concise, evidence-faithful study notes from this excerpt. Preserve key terms, details, and uncertainty. Do not add facts.",
-                prompt: "Class: \(title)\nSubject: \(subject)\nExcerpt \(index + 1) of \(chunks.count):\n\(chunk)"
+                prompt: "Class: \\(title)\\nSubject: \\(subject)\\nExcerpt \\(index + 1) of \\(chunks.count):\\n\\(chunk)",
+                onToken: { token in
+                    partial += token
+                    onUpdate("Summarizing excerpt \\(index + 1) of \\(chunks.count)…", partial)
+                }
             )
-            partials.append("EXCERPT \(index + 1):\n\(partial)")
+            partials.append("EXCERPT \\(index + 1):\\n\\(partial)")
         }
-        return try await generate(system: instructions,
-            prompt: "Synthesize these sequential excerpt summaries into one coherent class summary. Avoid repeating points and do not add unsupported information.\n\nClass: \(title)\nSubject: \(subject)\n\n\(partials.joined(separator: "\n\n"))")
+
+        var finalOutput = ""
+        await onUpdate("Combining excerpt notes into the complete summary…", finalOutput)
+        return try await generate(
+            system: instructions,
+            prompt: "Synthesize these sequential excerpt summaries into one coherent class summary. Avoid repeating points and do not add unsupported information.\\n\\nClass: \\(title)\\nSubject: \\(subject)\\n\\n\\(partials.joined(separator: "\\n\\n"))",
+            onToken: { token in
+                finalOutput += token
+                onUpdate("Writing the complete summary…", finalOutput)
+            }
+        )
     }
 
     func answer(_ question: String, sources: String) async throws -> String {
