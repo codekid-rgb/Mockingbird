@@ -47,6 +47,28 @@ final class AudioPlaybackManager: NSObject, ObservableObject, AVAudioPlayerDeleg
         }
     }
 
+    func seek(to time: TimeInterval, in url: URL) {
+        if audioURL != url {
+            stop()
+            do {
+                let newPlayer = try AVAudioPlayer(contentsOf: url)
+                newPlayer.delegate = self
+                guard newPlayer.prepareToPlay() else {
+                    errorMessage = "The audio file could not be prepared for playback."
+                    return
+                }
+                player = newPlayer
+                audioURL = url
+                duration = newPlayer.duration
+                errorMessage = nil
+            } catch {
+                errorMessage = "Could not open recording: \\(error.localizedDescription)"
+                return
+            }
+        }
+        seek(to: time)
+    }
+
     func seek(to time: TimeInterval) {
         guard let player else { return }
         player.currentTime = min(max(0, time), player.duration)
