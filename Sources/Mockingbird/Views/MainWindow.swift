@@ -287,6 +287,9 @@ struct MainWindow: View {
                                     in: RoundedRectangle(cornerRadius: 20))
                 }
 
+                // Keep source updates discoverable on the main screen, not only in Settings.
+                AppUpdateSettingsView()
+
                 if !recorder.isRecording {
                     speechAssetsPanel
                 }
