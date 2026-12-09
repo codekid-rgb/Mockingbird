@@ -268,7 +268,9 @@ final class RecordingManager: ObservableObject {
                         using: store.audioURL(for: session)
                     )
                     try store.writeTranscript(diarized, for: session)
-                    diarizationMessage = "Speaker labels added. Review and rename them in the transcript."
+                    diarizationMessage = diarized.segments.contains(where: { $0.speakerLabel != nil })
+                        ? "Speaker labels added. Review and rename them in the transcript."
+                        : "Diarization completed, but no transcript segments could be confidently matched to speaker turns."
                 } catch {
                     diarizationMessage = "Speaker diarization failed; the transcript is still saved. \(error.localizedDescription)"
                 }
