@@ -43,9 +43,9 @@ struct TranscriptDocument: Codable {
         }.joined(separator: "\n")
 
         return """
-        # Transcript
+        # Class transcript
 
-        - Session: \(sessionID.uuidString)
+        - Class: \(sessionID.uuidString)
         - Generated: \(formatter.string(from: generatedAt))
         - Engine: \(engine)
         - Language: \(localeIdentifier)
