@@ -12,6 +12,7 @@ struct MenuBarPanel: View {
     }
     @EnvironmentObject private var recorder: RecordingManager
     @EnvironmentObject private var library: SessionLibrary
+    @EnvironmentObject private var playback: AudioPlaybackManager
     @State private var title = ""
     @State private var subject = ""
 
@@ -101,6 +102,7 @@ struct MenuBarPanel: View {
         .frame(width: 280)
         .onChange(of: recorder.currentSession?.id) { _, sessionID in
             if sessionID != nil {
+                playback.stop()
                 title = ""
                 subject = ""
             }
