@@ -20,19 +20,17 @@ struct MainWindow: View {
     var body: some View {
         NavigationSplitView {
             List(selection: $selectedSessionID) {
-                Section("Recent lectures") {
-                    ForEach(filteredSessions) { session in
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(session.title).lineLimit(1)
-                            HStack(spacing: 6) {
-                                Text(session.subject)
-                                Text("·")
+                ForEach(Array(Set(filteredSessions.map(\.subject))).sorted(), id: \.self) { subjectName in
+                    Section(subjectName) {
+                        ForEach(filteredSessions.filter { $0.subject == subjectName }) { session in
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(session.title).lineLimit(1)
                                 Text(session.startedAt.formatted(date: .abbreviated, time: .shortened))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
                             }
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .tag(session.id)
                         }
-                        .tag(session.id)
                     }
                 }
             }
