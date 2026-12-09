@@ -124,7 +124,7 @@ struct StudyAssistantView: View {
                 let context = sources.map { "[\($0.label)]\n\($0.text)" }.joined(separator: "\n\n")
                 answer = try await model.answer(trimmed, sources: context)
             } catch {
-                status = "\(error.localizedDescription) Make sure Ollama is running locally and the selected model is installed."
+                status = "\(error.localizedDescription) Make sure your configured local inference server is running and the selected model is loaded."
             }
             isAnswering = false
         }
