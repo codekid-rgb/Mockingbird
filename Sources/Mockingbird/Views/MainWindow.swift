@@ -10,6 +10,8 @@ struct MainWindow: View {
     @State private var editedTitle = ""
     @State private var editedSubject = ""
     @State private var metadataMessage: String?
+    @State private var sessionNotes = ""
+    @State private var notesMessage: String?
 
     private var filteredSessions: [LectureSession] {
         guard !searchText.isEmpty else { return library.sessions }
@@ -74,23 +76,27 @@ struct MainWindow: View {
             }
         }
         .onChange(of: selectedSessionID) { _, _ in
-            loadMetadataDraft()
+            loadSessionDraft()
         }
         .onChange(of: recorder.isTranscribing) { _, isTranscribing in
             if !isTranscribing { library.refresh() }
         }
     }
 
-    private func loadMetadataDraft() {
+    private func loadSessionDraft() {
         guard let session = selectedSession else {
             editedTitle = ""
             editedSubject = ""
+            sessionNotes = ""
             metadataMessage = nil
+            notesMessage = nil
             return
         }
         editedTitle = session.title
         editedSubject = session.subject
+        sessionNotes = library.notes(for: session)
         metadataMessage = nil
+        notesMessage = nil
     }
 
     private var recordingHome: some View {
@@ -207,6 +213,11 @@ struct MainWindow: View {
                             Label("Original audio", systemImage: "waveform")
                         }
                     }
+                    if !library.notes(for: session).isEmpty {
+                        ShareLink(item: library.notes(for: session)) {
+                            Label("Lecture notes as Markdown", systemImage: "note.text")
+                        }
+                    }
                 } label: {
                     Label("Export", systemImage: "square.and.arrow.up")
                 }
@@ -256,6 +267,34 @@ struct MainWindow: View {
                     }
                 }
                 .textFieldStyle(.roundedBorder)
+            }
+
+            GroupBox("Lecture notes") {
+                VStack(alignment: .leading, spacing: 10) {
+                    TextEditor(text: $sessionNotes)
+                        .font(.body)
+                        .frame(minHeight: 140)
+                    HStack {
+                        Text("Saved separately from the original transcript")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        if let notesMessage {
+                            Text(notesMessage)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Button("Save notes") {
+                            do {
+                                try library.saveNotes(sessionNotes, for: session)
+                                notesMessage = "Saved"
+                            } catch {
+                                notesMessage = "Could not save: \\(error.localizedDescription)"
+                            }
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                }
             }
 
             Divider()
