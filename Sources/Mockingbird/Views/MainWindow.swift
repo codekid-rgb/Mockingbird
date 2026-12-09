@@ -40,6 +40,10 @@ struct MainWindow: View {
     @State private var showStudyAssistant = false
     @State private var isGeneratingSummary = false
     @State private var summaryMessage: String?
+    @State private var showSpeakerRename = false
+    @State private var speakerRenameDraft = ""
+    @State private var speakerRenameOriginalLabel: String?
+    @State private var speakerRenameSessionID: UUID?
 
     private var filteredSessions: [LectureSession] {
         guard !searchText.isEmpty else { return library.sessions }
@@ -105,6 +109,16 @@ struct MainWindow: View {
         .sheet(isPresented: $showStudyAssistant) {
             StudyAssistantView()
                 .environmentObject(library)
+        }
+        .alert("Rename speaker", isPresented: $showSpeakerRename) {
+            TextField("Speaker name", text: $speakerRenameDraft)
+            Button("Save") { saveSpeakerRename() }
+            Button("Cancel", role: .cancel) {
+                speakerRenameOriginalLabel = nil
+                speakerRenameSessionID = nil
+            }
+        } message: {
+            Text("This renames the speaker label across every matching segment in this class.")
         }
     }
 
@@ -958,6 +972,14 @@ struct MainWindow: View {
                                         ForEach(["Instructor", "Speaker 1", "Speaker 2", "Speaker 3"], id: \.self) { name in
                                             Button(name) { setSpeakerLabel(name, for: segment, in: transcript, session: session) }
                                         }
+                                        if let currentLabel = segment.speakerLabel {
+                                            Button("Rename \(currentLabel)…", systemImage: "pencil") {
+                                                speakerRenameOriginalLabel = currentLabel
+                                                speakerRenameDraft = currentLabel
+                                                speakerRenameSessionID = session.id
+                                                showSpeakerRename = true
+                                            }
+                                        }
                                     } label: {
                                         Label(segment.speakerLabel ?? "Speaker", systemImage: "person")
                                             .font(.caption2)
@@ -1075,6 +1097,29 @@ struct MainWindow: View {
             }
             isGeneratingSummary = false
         }
+    }
+
+    private func saveSpeakerRename() {
+        let newLabel = speakerRenameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !newLabel.isEmpty,
+              let originalLabel = speakerRenameOriginalLabel,
+              let sessionID = speakerRenameSessionID,
+              let session = library.sessions.first(where: { $0.id == sessionID }),
+              var transcript = library.transcript(for: session) else {
+            speakerRenameOriginalLabel = nil
+            speakerRenameSessionID = nil
+            return
+        }
+        for index in transcript.segments.indices where transcript.segments[index].speakerLabel == originalLabel {
+            transcript.segments[index].speakerLabel = newLabel
+        }
+        do {
+            try library.saveTranscript(transcript, for: session)
+        } catch {
+            recorder.errorMessage = "Could not rename speaker: \(error.localizedDescription)"
+        }
+        speakerRenameOriginalLabel = nil
+        speakerRenameSessionID = nil
     }
 
     private func setSpeakerLabel(_ label: String?, for segment: TranscriptSegment,
