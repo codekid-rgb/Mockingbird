@@ -10,6 +10,11 @@ final class RecordingManager: ObservableObject {
     @Published var errorMessage: String?
     @Published private(set) var isTranscribing = false
     @Published private(set) var isLiveTranscribing = false
+    @Published private(set) var isDiarizing = false
+    @Published var diarizationMessage: String?
+    @Published var speakerDiarizationEnabled: Bool {
+        didSet { UserDefaults.standard.set(speakerDiarizationEnabled, forKey: "speakerDiarizationEnabled") }
+    }
     @Published private(set) var liveTranscript = ""
     @Published var liveTranscriptionMessage: String?
     @Published private(set) var isPreparingSpeechAssets = false
@@ -23,6 +28,7 @@ final class RecordingManager: ObservableObject {
     }
 
     private let transcriptionService = SpeechTranscriptionService()
+    private let speakerDiarizationService = SpeakerDiarizationService()
     private let engine = AVAudioEngine()
     private var audioFile: AVAudioFile?
     private var store: SessionStore?
@@ -32,6 +38,7 @@ final class RecordingManager: ObservableObject {
 
     init() {
         transcriptionLocaleIdentifier = UserDefaults.standard.string(forKey: "transcriptionLocaleIdentifier") ?? "en-CA"
+        speakerDiarizationEnabled = UserDefaults.standard.object(forKey: "speakerDiarizationEnabled") as? Bool ?? true
         do {
             store = try SessionStore()
         } catch {
@@ -251,6 +258,22 @@ final class RecordingManager: ObservableObject {
             try store.writeTranscript(transcript, for: session)
             speechAssetsReady = true
             transcriptionMessage = "Transcript saved beside the recording as transcript.md and transcript.json."
+
+            if speakerDiarizationEnabled {
+                isDiarizing = true
+                diarizationMessage = "Identifying speakers on this Mac. The first run downloads and compiles the speaker models."
+                do {
+                    let diarized = try await speakerDiarizationService.labelSpeakers(
+                        in: transcript,
+                        using: store.audioURL(for: session)
+                    )
+                    try store.writeTranscript(diarized, for: session)
+                    diarizationMessage = "Speaker labels added. Review and rename them in the transcript."
+                } catch {
+                    diarizationMessage = "Speaker diarization failed; the transcript is still saved. \\(error.localizedDescription)"
+                }
+                isDiarizing = false
+            }
         } catch {
             transcriptionMessage = "Transcription failed. The original audio is preserved. \(error.localizedDescription)"
         }
