@@ -100,8 +100,8 @@ struct LocalLanguageModelService {
         guard let http = response as? HTTPURLResponse else { throw ModelError.invalidResponse }
         guard (200..<300).contains(http.statusCode) else {
             var body = ""
-            for try await line in bytes.lines { body += line + "\\n" }
-            throw ModelError.server(body.isEmpty ? "HTTP \\(http.statusCode)" : body)
+            for try await line in bytes.lines { body += line + "\n" }
+            throw ModelError.server(body.isEmpty ? "HTTP \(http.statusCode)" : body)
         }
 
         var answer = ""
@@ -153,7 +153,7 @@ struct LocalLanguageModelService {
             await onUpdate("Generating the class summary…", output)
             return try await generate(
                 system: instructions,
-                prompt: "Class: \\(title)\\nSubject: \\(subject)\\n\\nTRANSCRIPT:\\n\\(transcript)",
+                prompt: "Class: \(title)\nSubject: \(subject)\n\nTRANSCRIPT:\n\(transcript)",
                 onToken: { token in
                     output += token
                     onUpdate("Writing the summary…", output)
@@ -164,23 +164,23 @@ struct LocalLanguageModelService {
         var partials: [String] = []
         for (index, chunk) in chunks.enumerated() {
             var partial = ""
-            await onUpdate("Summarizing excerpt \\(index + 1) of \\(chunks.count)…", partial)
+            await onUpdate("Summarizing excerpt \(index + 1) of \(chunks.count)…", partial)
             _ = try await generate(
                 system: "Create concise, evidence-faithful study notes from this excerpt. Preserve key terms, details, and uncertainty. Do not add facts.",
-                prompt: "Class: \\(title)\\nSubject: \\(subject)\\nExcerpt \\(index + 1) of \\(chunks.count):\\n\\(chunk)",
+                prompt: "Class: \(title)\nSubject: \(subject)\nExcerpt \(index + 1) of \(chunks.count):\n\(chunk)",
                 onToken: { token in
                     partial += token
-                    onUpdate("Summarizing excerpt \\(index + 1) of \\(chunks.count)…", partial)
+                    onUpdate("Summarizing excerpt \(index + 1) of \(chunks.count)…", partial)
                 }
             )
-            partials.append("EXCERPT \\(index + 1):\\n\\(partial)")
+            partials.append("EXCERPT \(index + 1):\n\(partial)")
         }
 
         var finalOutput = ""
         await onUpdate("Combining excerpt notes into the complete summary…", finalOutput)
         return try await generate(
             system: instructions,
-            prompt: "Synthesize these sequential excerpt summaries into one coherent class summary. Avoid repeating points and do not add unsupported information.\\n\\nClass: \\(title)\\nSubject: \\(subject)\\n\\n\\(partials.joined(separator: "\\n\\n"))",
+            prompt: "Synthesize these sequential excerpt summaries into one coherent class summary. Avoid repeating points and do not add unsupported information.\n\nClass: \(title)\nSubject: \(subject)\n\n\(partials.joined(separator: "\n\n"))",
             onToken: { token in
                 finalOutput += token
                 onUpdate("Writing the complete summary…", finalOutput)
