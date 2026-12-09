@@ -9,15 +9,15 @@ on:
 
 jobs:
   build:
-    # GitHub's Xcode 27 image runs on macOS 27 (Apple Silicon).
-    runs-on: xcode-27
+    # macos-26 is the generally available Apple Silicon runner.
+    # xcode-27 is available, but its jobs have repeatedly failed before runner setup.
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
-      - name: Select the installed Xcode toolchain
+      - name: Report Apple toolchain
         run: |
-          sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer
-          echo "Active developer directory: $(xcode-select --print-path)"
           sw_vers
+          xcode-select -p
           xcodebuild -version
           xcrun --find swift
           swift --version
