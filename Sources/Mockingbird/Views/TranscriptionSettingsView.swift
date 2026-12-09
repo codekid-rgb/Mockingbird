@@ -108,7 +108,7 @@ struct TranscriptionSettingsView: View {
 
             Toggle("Automatically identify speakers after transcription", isOn: $recorder.speakerDiarizationEnabled)
                 .toggleStyle(.switch)
-            Text("Uses a local Core ML diarization model to detect who spoke when. The first run downloads and compiles the model; speaker names can be corrected in the transcript.")
+            Text("Runs the locally installed Core ML diarization model after transcription to estimate who spoke when. Speaker names can be corrected in the transcript.")
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if let message = recorder.diarizationMessage {
