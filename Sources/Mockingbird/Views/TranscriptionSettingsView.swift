@@ -17,5 +17,6 @@ struct TranscriptionSettingsView: View {
         }
         .padding(20)
         .frame(width: 390)
+        .disabled(recorder.isPreparingSpeechAssets || recorder.isTranscribing)
     }
 }
