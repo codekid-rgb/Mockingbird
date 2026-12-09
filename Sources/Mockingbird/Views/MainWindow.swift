@@ -540,7 +540,7 @@ struct MainWindow: View {
                 }
             }
             .padding(8)
-            .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 12))
+            .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
             .padding(.horizontal, 24)
             .padding(.vertical, 12)
 
@@ -730,6 +730,7 @@ struct MainWindow: View {
                     Image(systemName: "gobackward.15")
                 }
                 .help("Back 15 seconds")
+                .disabled(playback.audioURL != audioURL)
 
                 Button {
                     playback.seek(to: min(playback.duration, playback.currentTime + 30), in: audioURL)
@@ -737,6 +738,7 @@ struct MainWindow: View {
                     Image(systemName: "goforward.30")
                 }
                 .help("Forward 30 seconds")
+                .disabled(playback.audioURL != audioURL)
 
                 Menu {
                     ForEach([0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0], id: \.self) { rate in
@@ -858,7 +860,7 @@ struct MainWindow: View {
                     }
                 }
                 .padding(9)
-                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 9))
+                .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 9))
 
                 let matchingSegments = transcript.segments.filter {
                     transcriptSearch.isEmpty || $0.text.localizedCaseInsensitiveContains(transcriptSearch)
