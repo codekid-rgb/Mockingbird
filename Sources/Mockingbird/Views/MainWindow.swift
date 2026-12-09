@@ -126,11 +126,7 @@ struct MainWindow: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
-                    Image(systemName: "waveform")
-                        .font(.title2.weight(.semibold))
-                        .foregroundStyle(.tint)
-                        .frame(width: 36, height: 36)
-                        .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                    MockingbirdBrandMark(size: 36)
                     VStack(alignment: .leading, spacing: 1) {
                         Text("Mockingbird")
                             .font(.headline)
