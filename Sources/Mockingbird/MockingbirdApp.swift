@@ -35,5 +35,10 @@ struct MockingbirdApp: App {
             }
         }
         .menuBarExtraStyle(.window)
+
+        Settings {
+            TranscriptionSettingsView()
+                .environmentObject(recorder)
+        }
     }
 }
