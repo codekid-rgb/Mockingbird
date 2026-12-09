@@ -91,6 +91,12 @@ struct SessionStore {
         }.sorted { $0.startedAt > $1.startedAt }
     }
 
+    func delete(_ session: LectureSession) throws {
+        let sessionDirectory = directory(for: session)
+        guard FileManager.default.fileExists(atPath: sessionDirectory.path) else { return }
+        try FileManager.default.removeItem(at: sessionDirectory)
+    }
+
     func audioURL(for session: LectureSession) -> URL {
         directory(for: session).appendingPathComponent(session.audioFile)
     }
