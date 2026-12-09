@@ -26,6 +26,14 @@ final class SessionLibrary: ObservableObject {
         store?.loadTranscript(for: session)
     }
 
+    func matches(_ session: LectureSession, query: String) -> Bool {
+        if session.title.localizedCaseInsensitiveContains(query) ||
+            session.subject.localizedCaseInsensitiveContains(query) {
+            return true
+        }
+        return transcript(for: session)?.plainText.localizedCaseInsensitiveContains(query) ?? false
+    }
+
     func markInterruptedRecordingSessions() {
         guard let store else { return }
         for var session in store.loadAll() where session.state == .recording {
