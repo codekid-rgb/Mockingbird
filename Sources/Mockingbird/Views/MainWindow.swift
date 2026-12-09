@@ -286,6 +286,10 @@ struct MainWindow: View {
                                     in: RoundedRectangle(cornerRadius: 20))
                 }
 
+                if !recorder.isRecording {
+                    speechAssetsPanel
+                }
+
                 HStack(spacing: 12) {
                     statCard(title: "Classes", value: "\(library.sessions.count)", symbol: "books.vertical")
                     statCard(title: "Transcripts", value: "\(transcribedCount)", symbol: "text.quote")
@@ -370,7 +374,6 @@ struct MainWindow: View {
                         .textSelection(.enabled)
                 }
 
-                speechAssetsPanel
             }
             .padding(28)
             .frame(maxWidth: 920, alignment: .leading)
@@ -507,13 +510,13 @@ struct MainWindow: View {
                 .frame(width: 42, height: 42)
                 .background(.quaternary, in: RoundedRectangle(cornerRadius: 11))
             VStack(alignment: .leading, spacing: 3) {
-                Text("On-device speech recognition")
+                Text("Get ready for class: speech recognition")
                     .font(.subheadline.weight(.semibold))
                 Text(recorder.isPreparingSpeechAssets
                      ? "Preparing language assets…"
                      : recorder.speechAssetsReady
                         ? "Ready to create transcripts on this Mac."
-                        : "Prepare Apple's speech model to transcribe recordings.")
+                        : "Download the speech model now so transcripts can be created after class, even when offline.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
