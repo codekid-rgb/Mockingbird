@@ -1,19 +1,38 @@
 import AppKit
 import SwiftUI
 
+private enum ClassDetailSection: String, CaseIterable, Identifiable {
+    case overview = "Overview"
+    case notes = "Notes"
+    case transcript = "Transcript"
+
+    var id: String { rawValue }
+
+    var symbol: String {
+        switch self {
+        case .overview: "slider.horizontal.3"
+        case .notes: "note.text"
+        case .transcript: "text.alignleft"
+        }
+    }
+}
+
 struct MainWindow: View {
     @EnvironmentObject private var recorder: RecordingManager
     @EnvironmentObject private var library: SessionLibrary
     @EnvironmentObject private var playback: AudioPlaybackManager
+
     @State private var title = ""
     @State private var subject = ""
     @State private var searchText = ""
     @State private var selectedSessionID: UUID?
+    @State private var selectedSection: ClassDetailSection = .overview
     @State private var editedTitle = ""
     @State private var editedSubject = ""
     @State private var metadataMessage: String?
     @State private var sessionNotes = ""
     @State private var notesMessage: String?
+    @State private var transcriptSearch = ""
     @State private var sessionPendingDeletion: LectureSession?
     @State private var showDeleteConfirmation = false
 
@@ -26,68 +45,28 @@ struct MainWindow: View {
         library.sessions.first { $0.id == selectedSessionID }
     }
 
+    private var transcribedCount: Int {
+        library.sessions.filter { library.transcript(for: $0) != nil }.count
+    }
+
     var body: some View {
         NavigationSplitView {
-            List(selection: $selectedSessionID) {
-                if filteredSessions.isEmpty {
-                    ContentUnavailableView(
-                        searchText.isEmpty ? "No classes yet" : "No matching classes",
-                        systemImage: searchText.isEmpty ? "waveform" : "magnifyingglass",
-                        description: Text(searchText.isEmpty
-                            ? "Start a recording and it will appear here."
-                            : "Try another title, subject, or phrase from a transcript.")
-                    )
-                } else {
-                    ForEach(Array(Set(filteredSessions.map(\.subject))).sorted(), id: \.self) { subjectName in
-                        Section(subjectName) {
-                            ForEach(filteredSessions.filter { $0.subject == subjectName }) { session in
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(session.title).lineLimit(1)
-                                    Text(session.startedAt.formatted(date: .abbreviated, time: .shortened))
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                                .tag(session.id)
-                                .contextMenu {
-                                    Button("Delete Class", systemImage: "trash", role: .destructive) {
-                                        sessionPendingDeletion = session
-                                        showDeleteConfirmation = true
-                                    }
-                                    .disabled(session.state == .recording || recorder.isTranscribing)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            .listStyle(.sidebar)
-            .searchable(text: $searchText, prompt: "Search titles, subjects, notes, transcripts")
-            .navigationTitle("Mockingbird")
-            .toolbar {
-                ToolbarItem {
-                    Button {
-                        selectedSessionID = nil
-                    } label: {
-                        Label("New class", systemImage: "plus")
-                    }
-                    .help("Prepare a new class recording")
-                }
-            }
+            sidebar
         } detail: {
             if let session = selectedSession {
-                sessionDetail(session)
+                classDetail(session)
             } else {
-                recordingHome
+                dashboard
             }
         }
+        .navigationSplitViewStyle(.balanced)
         .onAppear {
             library.refresh()
-            if selectedSessionID == nil {
-                selectedSessionID = library.sessions.first?.id
-            }
         }
         .onChange(of: selectedSessionID) { _, _ in
             playback.stop()
+            selectedSection = .overview
+            transcriptSearch = ""
             loadSessionDraft()
         }
         .onChange(of: recorder.currentSession?.id) { _, sessionID in
@@ -95,6 +74,10 @@ struct MainWindow: View {
                 playback.stop()
                 title = ""
                 subject = ""
+                selectedSessionID = nil
+                library.refresh()
+            } else {
+                library.refresh()
             }
         }
         .onChange(of: recorder.isTranscribing) { _, isTranscribing in
@@ -116,22 +99,825 @@ struct MainWindow: View {
         }
     }
 
-    private func deletePendingSession() {
-        guard let session = sessionPendingDeletion,
-              session.state != .recording,
-              !recorder.isTranscribing else { return }
-        if let audioURL = library.audioURL(for: session), playback.audioURL == audioURL {
-            playback.stop()
-        }
-        do {
-            try library.delete(session)
-            if selectedSessionID == session.id {
-                selectedSessionID = nil
+    private var sidebar: some View {
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 10) {
+                    Image(systemName: "waveform")
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(.tint)
+                        .frame(width: 36, height: 36)
+                        .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Mockingbird")
+                            .font(.headline)
+                        Text("Your class library")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                }
+
+                Button {
+                    selectedSessionID = nil
+                    selectedSection = .overview
+                } label: {
+                    Label("New class", systemImage: "plus")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+
+                HStack(spacing: 8) {
+                    Label("\(library.sessions.count)", systemImage: "folder")
+                    Spacer()
+                    Label("\(transcribedCount) transcribed", systemImage: "text.quote")
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
-            sessionPendingDeletion = nil
-        } catch {
-            recorder.errorMessage = "Could not delete class: \(error.localizedDescription)"
-            sessionPendingDeletion = nil
+            .padding(14)
+
+            Divider()
+
+            List(selection: $selectedSessionID) {
+                if filteredSessions.isEmpty {
+                    ContentUnavailableView(
+                        searchText.isEmpty ? "No classes yet" : "No matches",
+                        systemImage: searchText.isEmpty ? "books.vertical" : "magnifyingglass",
+                        description: Text(searchText.isEmpty
+                            ? "Your recordings will appear here."
+                            : "Try another title, subject, or phrase.")
+                    )
+                    .listRowSeparator(.hidden)
+                } else {
+                    ForEach(Array(Set(filteredSessions.map(\.subject))).sorted(), id: \.self) { subjectName in
+                        Section(subjectName) {
+                            ForEach(filteredSessions.filter { $0.subject == subjectName }) { session in
+                                classRow(session)
+                                    .tag(session.id)
+                                    .contextMenu {
+                                        Button("Open class", systemImage: "arrow.up.right") {
+                                            selectedSessionID = session.id
+                                        }
+                                        Button("Show in Finder", systemImage: "folder") {
+                                            if let url = library.directoryURL(for: session) {
+                                                NSWorkspace.shared.activateFileViewerSelecting([url])
+                                            }
+                                        }
+                                        Divider()
+                                        Button("Delete Class", systemImage: "trash", role: .destructive) {
+                                            sessionPendingDeletion = session
+                                            showDeleteConfirmation = true
+                                        }
+                                        .disabled(session.state == .recording || recorder.isTranscribing)
+                                    }
+                            }
+                        }
+                    }
+                }
+            }
+            .listStyle(.sidebar)
+            .searchable(text: $searchText, prompt: "Search classes, notes, transcripts")
+        }
+        .frame(minWidth: 230)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                SettingsLink {
+                    Label("Settings", systemImage: "gearshape")
+                }
+            }
+        }
+    }
+
+    private func classRow(_ session: LectureSession) -> some View {
+        HStack(spacing: 9) {
+            Image(systemName: session.state == .completed ? "checkmark.circle.fill" : "clock")
+                .foregroundStyle(session.state == .completed ? .green : .secondary)
+                .font(.callout)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(session.title)
+                    .font(.subheadline.weight(.medium))
+                    .lineLimit(1)
+                Text(session.startedAt.formatted(date: .abbreviated, time: .shortened))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+            if library.transcript(for: session) != nil {
+                Image(systemName: "text.alignleft")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+                    .help("Transcript available")
+            }
+        }
+        .padding(.vertical, 3)
+        .contentShape(Rectangle())
+    }
+
+    private var dashboard: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(recorder.isRecording ? "Class in progress" : "Welcome to Mockingbird")
+                            .font(.largeTitle.weight(.bold))
+                        Text(recorder.isRecording
+                             ? "Your recording is safely being saved on this Mac."
+                             : "Capture a class, keep your notes together, and find what you need later.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Image(systemName: recorder.isRecording ? "waveform" : "waveform.badge.mic")
+                        .font(.system(size: 34, weight: .medium))
+                        .foregroundStyle(recorder.isRecording ? .red : .tint)
+                        .frame(width: 76, height: 76)
+                        .background((recorder.isRecording ? Color.red : Color.accentColor).opacity(0.10),
+                                    in: RoundedRectangle(cornerRadius: 20))
+                }
+
+                HStack(spacing: 12) {
+                    statCard(title: "Classes", value: "\(library.sessions.count)", symbol: "books.vertical")
+                    statCard(title: "Transcripts", value: "\(transcribedCount)", symbol: "text.quote")
+                    statCard(title: "Subjects", value: "\(Set(library.sessions.map(\.subject)).count)", symbol: "square.grid.2x2")
+                }
+
+                if recorder.isRecording, let session = recorder.currentSession {
+                    recordingCard(session)
+                } else {
+                    newClassCard
+                }
+
+                HStack(alignment: .center) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Recent classes")
+                            .font(.title2.weight(.semibold))
+                        Text("Pick up where you left off")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("View all") {
+                        searchText = ""
+                        if let first = library.sessions.first {
+                            selectedSessionID = first.id
+                        }
+                    }
+                    .disabled(library.sessions.isEmpty)
+                }
+
+                if library.sessions.isEmpty {
+                    ContentUnavailableView(
+                        "Your library starts here",
+                        systemImage: "waveform.badge.plus",
+                        description: Text("Create your first class recording above. It will be organized here automatically.")
+                    )
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                } else {
+                    VStack(spacing: 0) {
+                        ForEach(Array(library.sessions.prefix(6))) { session in
+                            Button {
+                                selectedSessionID = session.id
+                            } label: {
+                                HStack(spacing: 12) {
+                                    Image(systemName: "waveform")
+                                        .font(.title3)
+                                        .foregroundStyle(.tint)
+                                        .frame(width: 40, height: 40)
+                                        .background(Color.accentColor.opacity(0.10),
+                                                    in: RoundedRectangle(cornerRadius: 10))
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(session.title)
+                                            .font(.subheadline.weight(.semibold))
+                                            .foregroundStyle(.primary)
+                                        Text("\(session.subject) · \(session.startedAt.formatted(date: .abbreviated, time: .shortened))")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(.tertiary)
+                                }
+                                .padding(10)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            if session.id != library.sessions.prefix(6).last?.id {
+                                Divider().padding(.leading, 60)
+                            }
+                        }
+                    }
+                    .background(.background, in: RoundedRectangle(cornerRadius: 14))
+                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.quaternary))
+                }
+
+                if let message = recorder.errorMessage ?? library.storageError {
+                    Label(message, systemImage: "exclamationmark.triangle.fill")
+                        .font(.callout)
+                        .foregroundStyle(.red)
+                        .textSelection(.enabled)
+                }
+
+                speechAssetsPanel
+            }
+            .padding(28)
+            .frame(maxWidth: 920, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .top)
+        }
+        .background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    private var newClassCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 9) {
+                Image(systemName: "record.circle")
+                    .foregroundStyle(.tint)
+                Text("Start a new class")
+                    .font(.headline)
+                Spacer()
+                Text("ON THIS MAC")
+                    .font(.caption2.weight(.semibold))
+                    .tracking(0.8)
+                    .foregroundStyle(.secondary)
+            }
+
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Class name")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                    TextField("e.g. Physics — forces", text: $title)
+                        .textFieldStyle(.roundedBorder)
+                }
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Subject")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                    TextField("e.g. Physics", text: $subject)
+                        .textFieldStyle(.roundedBorder)
+                }
+            }
+
+            HStack {
+                Label("Local audio", systemImage: "lock.shield")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button {
+                    recorder.startRecording(
+                        title: title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                            ? "Untitled class" : title,
+                        subject: subject.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                            ? "Unsorted" : subject
+                    )
+                } label: {
+                    Label("Start recording", systemImage: "record.circle.fill")
+                        .frame(minWidth: 150)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+            }
+        }
+        .padding(18)
+        .background(Color.accentColor.opacity(0.055), in: RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.accentColor.opacity(0.16)))
+    }
+
+    private func recordingCard(_ session: LectureSession) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Label("RECORDING NOW", systemImage: "record.circle.fill")
+                    .font(.caption.weight(.bold))
+                    .tracking(0.8)
+                    .foregroundStyle(.red)
+                Spacer()
+                Circle().fill(.red).frame(width: 8, height: 8)
+            }
+            Text(session.title)
+                .font(.title2.weight(.semibold))
+            Text(session.subject)
+                .foregroundStyle(.secondary)
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                Text(Self.duration(from: session.startedAt, to: context.date))
+                    .font(.system(size: 38, weight: .medium, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(.red)
+            }
+            HStack {
+                Text("Keep Mockingbird open while recording.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button(role: .destructive) {
+                    recorder.stopRecording()
+                    library.refresh()
+                } label: {
+                    Label("Stop recording", systemImage: "stop.fill")
+                        .frame(minWidth: 145)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+            }
+        }
+        .padding(18)
+        .background(Color.red.opacity(0.055), in: RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.red.opacity(0.20)))
+    }
+
+    private var speechAssetsPanel: some View {
+        HStack(spacing: 12) {
+            Image(systemName: recorder.speechAssetsReady ? "checkmark.seal.fill" : "waveform.badge.mic")
+                .font(.title2)
+                .foregroundStyle(recorder.speechAssetsReady ? .green : .secondary)
+                .frame(width: 42, height: 42)
+                .background(.quaternary, in: RoundedRectangle(cornerRadius: 11))
+            VStack(alignment: .leading, spacing: 3) {
+                Text("On-device speech recognition")
+                    .font(.subheadline.weight(.semibold))
+                Text(recorder.isPreparingSpeechAssets
+                     ? "Preparing language assets…"
+                     : recorder.speechAssetsReady
+                        ? "Ready to create transcripts on this Mac."
+                        : "Prepare Apple's speech model to transcribe recordings.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            if recorder.isPreparingSpeechAssets {
+                ProgressView().controlSize(.small)
+            } else {
+                Button(recorder.speechAssetsReady ? "Ready" : "Prepare") {
+                    recorder.prepareSpeechAssets()
+                }
+                .disabled(recorder.speechAssetsReady || recorder.isTranscribing || recorder.isRecording)
+            }
+        }
+        .padding(14)
+        .background(.background, in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.quaternary))
+    }
+
+    private func statCard(title: String, value: String, symbol: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Image(systemName: symbol)
+                .font(.title3)
+                .foregroundStyle(.tint)
+            Text(value)
+                .font(.system(size: 27, weight: .semibold, design: .rounded))
+                .contentTransition(.numericText())
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(.background, in: RoundedRectangle(cornerRadius: 13))
+        .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(.quaternary))
+    }
+
+    private func classDetail(_ session: LectureSession) -> some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .center, spacing: 14) {
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 8) {
+                        Text(session.title)
+                            .font(.title2.weight(.bold))
+                            .lineLimit(2)
+                        stateBadge(session)
+                    }
+                    Text("\(session.subject)  ·  \(session.startedAt.formatted(date: .complete, time: .shortened))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Menu {
+                    exportMenu(for: session)
+                } label: {
+                    Label("Export", systemImage: "square.and.arrow.up")
+                }
+                .menuStyle(.borderedButton)
+
+                Menu {
+                    if let url = library.directoryURL(for: session) {
+                        Button("Show class files in Finder", systemImage: "folder") {
+                            NSWorkspace.shared.activateFileViewerSelecting([url])
+                        }
+                    }
+                    Button("Delete class…", systemImage: "trash", role: .destructive) {
+                        sessionPendingDeletion = session
+                        showDeleteConfirmation = true
+                    }
+                    .disabled(session.state == .recording || recorder.isTranscribing)
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .font(.title3)
+                }
+                .menuStyle(.borderlessButton)
+            }
+            .padding(.horizontal, 24)
+            .padding(.vertical, 18)
+
+            Divider()
+
+            HStack(spacing: 4) {
+                ForEach(ClassDetailSection.allCases) { section in
+                    Button {
+                        selectedSection = section
+                    } label: {
+                        Label(section.rawValue, systemImage: section.symbol)
+                            .font(.subheadline.weight(selectedSection == section ? .semibold : .regular))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 11)
+                            .foregroundStyle(selectedSection == section ? Color.accentColor : Color.secondary)
+                            .background(selectedSection == section ? Color.accentColor.opacity(0.10) : .clear,
+                                        in: RoundedRectangle(cornerRadius: 9))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(8)
+            .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 12))
+            .padding(.horizontal, 24)
+            .padding(.vertical, 12)
+
+            Group {
+                switch selectedSection {
+                case .overview:
+                    overviewSection(session)
+                case .notes:
+                    notesSection(session)
+                case .transcript:
+                    transcriptSection(session)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+        .background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    private func stateBadge(_ session: LectureSession) -> some View {
+        let isCompleted = session.state == .completed
+        return Label(isCompleted ? "Saved" : session.state.rawValue.capitalized,
+                     systemImage: isCompleted ? "checkmark.circle.fill" : "clock")
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(isCompleted ? .green : .secondary)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background((isCompleted ? Color.green : Color.secondary).opacity(0.10),
+                        in: Capsule())
+    }
+
+    @ViewBuilder
+    private func exportMenu(for session: LectureSession) -> some View {
+        if let transcript = library.transcript(for: session) {
+            ShareLink(item: transcript.markdown) {
+                Label("Transcript as Markdown", systemImage: "doc.text")
+            }
+            if let json = transcript.json {
+                ShareLink(item: json) {
+                    Label("Transcript as JSON", systemImage: "curlybraces")
+                }
+            }
+            ShareLink(item: transcript.plainText) {
+                Label("Transcript as plain text", systemImage: "text.alignleft")
+            }
+        }
+        if let audioURL = library.audioURL(for: session) {
+            ShareLink(item: audioURL) {
+                Label("Original audio", systemImage: "waveform")
+            }
+        }
+        if !library.notes(for: session).isEmpty {
+            ShareLink(item: library.notes(for: session)) {
+                Label("Class notes as Markdown", systemImage: "note.text")
+            }
+        }
+    }
+
+    private func overviewSection(_ session: LectureSession) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                if let message = recorder.errorMessage {
+                    Label(message, systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.red)
+                        .textSelection(.enabled)
+                }
+
+                sectionHeading("Class details", subtitle: "Edit the information attached to this recording.")
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("Class name").font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                            TextField("Class name", text: $editedTitle)
+                        }
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("Subject").font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                            TextField("Subject", text: $editedSubject)
+                        }
+                    }
+                    HStack {
+                        Label(session.startedAt.formatted(date: .long, time: .shortened), systemImage: "calendar")
+                        Spacer()
+                        if let end = session.endedAt {
+                            Label(Self.duration(from: session.startedAt, to: end), systemImage: "clock")
+                        }
+                        Button("Save details") {
+                            var updated = session
+                            updated.title = editedTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+                            updated.subject = editedSubject.trimmingCharacters(in: .whitespacesAndNewlines)
+                            if updated.title.isEmpty { updated.title = "Untitled class" }
+                            if updated.subject.isEmpty { updated.subject = "Unsorted" }
+                            do {
+                                try library.update(updated)
+                                metadataMessage = "Saved"
+                            } catch {
+                                metadataMessage = "Could not save: \(error.localizedDescription)"
+                            }
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                    if let metadataMessage {
+                        Text(metadataMessage).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .padding(16)
+                .background(.background, in: RoundedRectangle(cornerRadius: 14))
+                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.quaternary))
+
+                if let audioURL = library.audioURL(for: session) {
+                    audioPlayerCard(audioURL)
+                }
+
+                if let transcript = library.transcript(for: session) {
+                    HStack {
+                        Label("Transcript ready", systemImage: "checkmark.seal.fill")
+                            .foregroundStyle(.green)
+                        Spacer()
+                        Text("\(transcript.segments.count) segments")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Button("Open transcript") { selectedSection = .transcript }
+                    }
+                    .padding(14)
+                    .background(.background, in: RoundedRectangle(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.quaternary))
+                } else {
+                    transcriptionStatusCard(for: session)
+                }
+
+                HStack(spacing: 12) {
+                    Button {
+                        selectedSection = .notes
+                    } label: {
+                        Label("Open class notes", systemImage: "note.text")
+                    }
+                    .buttonStyle(.bordered)
+                    Button {
+                        selectedSection = .transcript
+                    } label: {
+                        Label("View transcript", systemImage: "text.alignleft")
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(library.transcript(for: session) == nil)
+                }
+            }
+            .padding(24)
+            .frame(maxWidth: 900, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .top)
+        }
+    }
+
+    private func audioPlayerCard(_ audioURL: URL) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionHeading("Class audio", subtitle: "Listen back, adjust speed, or jump to a moment.")
+            TimelineView(.periodic(from: .now, by: 0.25)) { _ in
+                VStack(spacing: 6) {
+                    Slider(
+                        value: Binding(
+                            get: { playback.audioURL == audioURL ? playback.currentTime : 0 },
+                            set: { playback.seek(to: $0, in: audioURL) }
+                        ),
+                        in: 0...max(playback.audioURL == audioURL ? playback.duration : 1, 1)
+                    )
+                    HStack {
+                        Text(Self.timestamp(playback.audioURL == audioURL ? playback.currentTime : 0))
+                        Spacer()
+                        Text(Self.timestamp(playback.audioURL == audioURL ? playback.duration : 0))
+                    }
+                    .font(.system(.caption, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                }
+            }
+            HStack(spacing: 12) {
+                Button {
+                    playback.toggle(url: audioURL)
+                } label: {
+                    Label(
+                        playback.isPlaying && playback.audioURL == audioURL ? "Pause" : "Play recording",
+                        systemImage: playback.isPlaying && playback.audioURL == audioURL ? "pause.fill" : "play.fill"
+                    )
+                    .frame(minWidth: 130)
+                }
+                .buttonStyle(.borderedProminent)
+
+                Menu {
+                    ForEach([0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0], id: \.self) { rate in
+                        Button(String(format: "%.2g×", rate)) {
+                            playback.setPlaybackRate(Float(rate))
+                        }
+                    }
+                } label: {
+                    Label(String(format: "%.2g×", playback.playbackRate), systemImage: "speedometer")
+                }
+                .help("Playback speed")
+                Spacer()
+                if let message = playback.errorMessage {
+                    Text(message).font(.caption).foregroundStyle(.red).lineLimit(2)
+                }
+            }
+        }
+        .padding(16)
+        .background(.background, in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.quaternary))
+    }
+
+    private func transcriptionStatusCard(for session: LectureSession) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: recorder.isTranscribing ? "waveform" : "text.badge.xmark")
+                .font(.title2)
+                .foregroundStyle(.secondary)
+                .frame(width: 42, height: 42)
+                .background(.quaternary, in: RoundedRectangle(cornerRadius: 11))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(recorder.isTranscribing ? "Creating transcript…" : "No transcript yet")
+                    .font(.subheadline.weight(.semibold))
+                Text(recorder.transcriptionMessage ?? "The original audio remains available. Prepare speech recognition or retry transcription.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer()
+            if recorder.isTranscribing || recorder.isPreparingSpeechAssets {
+                ProgressView().controlSize(.small)
+            } else if session.state != .recording, library.audioURL(for: session) != nil {
+                Button("Retry") {
+                    recorder.retryTranscription(for: session)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(recorder.isTranscribing || recorder.isPreparingSpeechAssets)
+            }
+        }
+        .padding(14)
+        .background(.background, in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.quaternary))
+    }
+
+    private func notesSection(_ session: LectureSession) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                sectionHeading("Class notes", subtitle: "Your editable notes are stored separately from the original transcript.")
+                Spacer()
+                if let notesMessage {
+                    Text(notesMessage).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            TextEditor(text: $sessionNotes)
+                .font(.body)
+                .scrollContentBackground(.hidden)
+                .padding(10)
+                .background(.background, in: RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.quaternary))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            HStack {
+                Text("\(sessionNotes.split(whereSeparator: \.isWhitespace).count) words")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                if !sessionNotes.isEmpty {
+                    ShareLink(item: sessionNotes) {
+                        Label("Export notes", systemImage: "square.and.arrow.up")
+                    }
+                }
+                Button {
+                    do {
+                        try library.saveNotes(sessionNotes, for: session)
+                        notesMessage = "Saved"
+                    } catch {
+                        notesMessage = "Could not save: \(error.localizedDescription)"
+                    }
+                } label: {
+                    Label("Save notes", systemImage: "checkmark")
+                        .frame(minWidth: 110)
+                }
+                .buttonStyle(.borderedProminent)
+            }
+        }
+        .padding(24)
+    }
+
+    private func transcriptSection(_ session: LectureSession) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                sectionHeading("Transcript", subtitle: "Select any timestamp to jump to that point in the recording.")
+                Spacer()
+                if let transcript = library.transcript(for: session) {
+                    ShareLink(item: transcript.markdown) {
+                        Label("Export", systemImage: "square.and.arrow.up")
+                    }
+                }
+            }
+            if let transcript = library.transcript(for: session) {
+                HStack {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    TextField("Find in transcript", text: $transcriptSearch)
+                    if !transcriptSearch.isEmpty {
+                        Button {
+                            transcriptSearch = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(9)
+                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 9))
+
+                let matchingSegments = transcript.segments.filter {
+                    transcriptSearch.isEmpty || $0.text.localizedCaseInsensitiveContains(transcriptSearch)
+                }
+                HStack {
+                    Text("\(matchingSegments.count) of \(transcript.segments.count) segments")
+                    Spacer()
+                    Text("Generated \(transcript.generatedAt.formatted(date: .abbreviated, time: .shortened))")
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+                if matchingSegments.isEmpty {
+                    ContentUnavailableView.search(text: transcriptSearch)
+                } else {
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 0) {
+                            ForEach(matchingSegments) { segment in
+                                HStack(alignment: .top, spacing: 14) {
+                                    Button(Self.timestamp(segment.startSeconds)) {
+                                        if let audioURL = library.audioURL(for: session) {
+                                            playback.seek(to: segment.startSeconds, in: audioURL)
+                                        }
+                                    }
+                                    .buttonStyle(.plain)
+                                    .font(.system(.caption, design: .monospaced).weight(.medium))
+                                    .foregroundStyle(.tint)
+                                    .frame(width: 72, alignment: .trailing)
+                                    .help("Jump to this point in the recording")
+                                    Text(segment.text)
+                                        .textSelection(.enabled)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                                .padding(.vertical, 11)
+                                Divider()
+                            }
+                        }
+                    }
+                    .background(.background, in: RoundedRectangle(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.quaternary))
+                }
+            } else {
+                ContentUnavailableView(
+                    "Transcript not available",
+                    systemImage: "text.page",
+                    description: Text(session.state == .recording
+                        ? "This class is still recording."
+                        : "The original audio is preserved. Prepare speech recognition or retry transcription.")
+                )
+                if recorder.isTranscribing || recorder.isPreparingSpeechAssets {
+                    ProgressView(recorder.isPreparingSpeechAssets
+                                 ? "Preparing speech recognition…"
+                                 : "Transcribing class audio…")
+                } else if session.state != .recording, library.audioURL(for: session) != nil {
+                    Button {
+                        recorder.retryTranscription(for: session)
+                    } label: {
+                        Label("Retry transcription", systemImage: "arrow.clockwise")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(recorder.isTranscribing || recorder.isPreparingSpeechAssets)
+                }
+                if let message = recorder.transcriptionMessage {
+                    Text(message).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(24)
+    }
+
+    private func sectionHeading(_ title: String, subtitle: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title).font(.title2.weight(.semibold))
+            Text(subtitle).font(.caption).foregroundStyle(.secondary)
         }
     }
 
@@ -151,394 +937,23 @@ struct MainWindow: View {
         notesMessage = nil
     }
 
-    private var recordingHome: some View {
-        VStack(spacing: 22) {
-            VStack(spacing: 10) {
-                ZStack {
-                    Circle()
-                        .fill((recorder.isRecording ? Color.red : Color.accentColor).opacity(0.10))
-                        .frame(width: 88, height: 88)
-                    Image(systemName: recorder.isRecording ? "waveform" : "waveform.badge.mic")
-                        .font(.system(size: 36, weight: .medium))
-                        .foregroundStyle(recorder.isRecording ? .red : Color.accentColor)
-                }
-                Text(recorder.isRecording ? "Class in progress" : "Ready for class")
-                    .font(.largeTitle.weight(.semibold))
-                Text(recorder.isRecording
-                     ? "Your audio is being saved on this Mac."
-                     : "Create a recording for today's class.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity)
-
-            if let session = recorder.currentSession {
-                GroupBox {
-                    VStack(spacing: 12) {
-                        HStack {
-                            Label(session.subject, systemImage: "book.closed")
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                            Label("Recording", systemImage: "record.circle.fill")
-                                .foregroundStyle(.red)
-                                .font(.caption.weight(.semibold))
-                        }
-                        Text(session.title)
-                            .font(.title2.weight(.semibold))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        TimelineView(.periodic(from: .now, by: 1)) { context in
-                            Text(Self.duration(from: session.startedAt, to: context.date))
-                                .font(.system(size: 34, weight: .medium, design: .monospaced))
-                                .monospacedDigit()
-                                .foregroundStyle(.red)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                    }
-                    .padding(8)
-                }
-                .frame(maxWidth: 460)
-            } else {
-                GroupBox("New class") {
-                    VStack(spacing: 12) {
-                        TextField("Class name (optional)", text: $title)
-                            .textFieldStyle(.roundedBorder)
-                        TextField("Subject (optional)", text: $subject)
-                            .textFieldStyle(.roundedBorder)
-                    }
-                    .padding(8)
-                }
-                .frame(maxWidth: 460)
-            }
-
-            Button {
-                if recorder.isRecording {
-                    recorder.stopRecording()
-                    library.refresh()
-                } else {
-                    recorder.startRecording(
-                        title: title.isEmpty ? "Untitled class" : title,
-                        subject: subject.isEmpty ? "Unsorted" : subject
-                    )
-                }
-            } label: {
-                Label(recorder.isRecording ? "Stop recording" : "Start recording",
-                      systemImage: recorder.isRecording ? "stop.fill" : "record.circle")
-                    .font(.headline)
-                    .frame(minWidth: 190, minHeight: 30)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .tint(recorder.isRecording ? .red : .accentColor)
-
-            if let message = recorder.errorMessage ?? library.storageError {
-                Label(message, systemImage: "exclamationmark.triangle.fill")
-                    .font(.callout)
-                    .foregroundStyle(.red)
-                    .frame(maxWidth: 460, alignment: .leading)
-                    .textSelection(.enabled)
-            }
-
-            if recorder.isTranscribing || recorder.isPreparingSpeechAssets {
-                HStack(spacing: 10) {
-                    ProgressView()
-                        .controlSize(.small)
-                    Text(recorder.isPreparingSpeechAssets
-                         ? "Preparing offline speech recognition…"
-                         : "Transcribing class audio…")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                }
-            } else if !recorder.isRecording {
-                Button {
-                    recorder.prepareSpeechAssets()
-                } label: {
-                    Label(
-                        recorder.speechAssetsReady ? "Offline speech recognition is ready" : "Prepare offline speech recognition",
-                        systemImage: recorder.speechAssetsReady ? "checkmark.circle" : "arrow.down.circle"
-                    )
-                }
-                .buttonStyle(.borderless)
-                .disabled(recorder.speechAssetsReady)
-            }
-
-            if let status = recorder.transcriptionMessage {
-                Text(status)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: 460)
-            }
-
-            Label("Audio and transcripts stay on this Mac", systemImage: "lock.shield")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .padding(.top, 4)
+    private func deletePendingSession() {
+        guard let session = sessionPendingDeletion,
+              session.state != .recording,
+              !recorder.isTranscribing else { return }
+        if let audioURL = library.audioURL(for: session), playback.audioURL == audioURL {
+            playback.stop()
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(32)
-    }
-
-    private func sessionDetail(_ session: LectureSession) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-            if let message = recorder.errorMessage {
-                Text(message)
-                    .font(.callout)
-                    .foregroundStyle(.red)
-                    .textSelection(.enabled)
+        do {
+            try library.delete(session)
+            if selectedSessionID == session.id {
+                selectedSessionID = nil
             }
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(session.title)
-                        .font(.largeTitle.weight(.semibold))
-                    Text("\(session.subject) · \(session.startedAt.formatted(date: .complete, time: .shortened))")
-                        .foregroundStyle(.secondary)
-                    Label(session.state.rawValue.capitalized,
-                          systemImage: session.state == .completed ? "checkmark.circle" : "clock")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
-                Menu {
-                    if let transcript = library.transcript(for: session) {
-                        ShareLink(item: transcript.markdown) {
-                            Label("Transcript as Markdown", systemImage: "doc.text")
-                        }
-                        if let json = transcript.json {
-                            ShareLink(item: json) {
-                                Label("Transcript as JSON", systemImage: "curlybraces")
-                            }
-                        }
-                        ShareLink(item: transcript.plainText) {
-                            Label("Transcript as plain text", systemImage: "text.alignleft")
-                        }
-                    }
-                    if let audioURL = library.audioURL(for: session) {
-                        ShareLink(item: audioURL) {
-                            Label("Original audio", systemImage: "waveform")
-                        }
-                    }
-                    if let directoryURL = library.directoryURL(for: session) {
-                        Button("Show class files in Finder", systemImage: "folder") {
-                            NSWorkspace.shared.activateFileViewerSelecting([directoryURL])
-                        }
-                    }
-                    if !library.notes(for: session).isEmpty {
-                        ShareLink(item: library.notes(for: session)) {
-                            Label("Class notes as Markdown", systemImage: "note.text")
-                        }
-                    }
-                } label: {
-                    Label("Export", systemImage: "square.and.arrow.up")
-                }
-                .menuStyle(.borderedButton)
-            }
-
-            GroupBox("Class details") {
-                VStack(alignment: .leading, spacing: 10) {
-                    TextField("Class name", text: $editedTitle)
-                    TextField("Subject", text: $editedSubject)
-                    HStack {
-                        Text("Recorded")
-                        Spacer()
-                        Text(session.startedAt.formatted(date: .long, time: .shortened))
-                            .foregroundStyle(.secondary)
-                    }
-                    if let endedAt = session.endedAt {
-                        HStack {
-                            Text("Duration")
-                            Spacer()
-                            Text(Self.duration(from: session.startedAt, to: endedAt))
-                                .foregroundStyle(.secondary)
-                                .monospacedDigit()
-                        }
-                    }
-                    HStack {
-                        Spacer()
-                        if let metadataMessage {
-                            Text(metadataMessage)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        Button("Save details") {
-                            var updated = session
-                            updated.title = editedTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-                            updated.subject = editedSubject.trimmingCharacters(in: .whitespacesAndNewlines)
-                            if updated.title.isEmpty { updated.title = "Untitled class" }
-                            if updated.subject.isEmpty { updated.subject = "Unsorted" }
-                            do {
-                                try library.update(updated)
-                                metadataMessage = "Saved"
-                            } catch {
-                                metadataMessage = "Could not save: \(error.localizedDescription)"
-                            }
-                        }
-                        .buttonStyle(.borderedProminent)
-                    }
-                }
-                .textFieldStyle(.roundedBorder)
-            }
-
-            if let audioURL = library.audioURL(for: session) {
-                GroupBox("Class audio") {
-                    VStack(spacing: 10) {
-                        TimelineView(.periodic(from: .now, by: 0.25)) { _ in
-                            VStack(spacing: 6) {
-                                Slider(
-                                    value: Binding(
-                                        get: { playback.currentTime },
-                                        set: { playback.seek(to: $0) }
-                                    ),
-                                    in: 0...max(playback.duration, 1)
-                                )
-                                HStack {
-                                    Text(Self.timestamp(playback.currentTime))
-                                    Spacer()
-                                    Text(Self.timestamp(playback.duration))
-                                }
-                                .font(.system(.caption, design: .monospaced))
-                                .foregroundStyle(.secondary)
-                            }
-                        }
-                        HStack {
-                            Button {
-                                playback.toggle(url: audioURL)
-                            } label: {
-                                Label(
-                                    playback.isPlaying && playback.audioURL == audioURL ? "Pause" : "Play",
-                                    systemImage: playback.isPlaying && playback.audioURL == audioURL ? "pause.fill" : "play.fill"
-                                )
-                            }
-                            .buttonStyle(.borderedProminent)
-                            Menu {
-                                ForEach([0.75, 1.0, 1.25, 1.5, 2.0], id: \.self) { rate in
-                                    Button(String(format: "%.2g×", rate)) {
-                                        playback.setPlaybackRate(Float(rate))
-                                    }
-                                }
-                            } label: {
-                                Label(String(format: "%.2g×", playback.playbackRate), systemImage: "speedometer")
-                            }
-                            .help("Playback speed")
-                            Spacer()
-                            if let message = playback.errorMessage {
-                                Text(message)
-                                    .font(.caption)
-                                    .foregroundStyle(.red)
-                                    .lineLimit(2)
-                            }
-                        }
-                    }
-                    .padding(.vertical, 4)
-                }
-            }
-
-            GroupBox("Class notes") {
-                VStack(alignment: .leading, spacing: 10) {
-                    TextEditor(text: $sessionNotes)
-                        .font(.body)
-                        .frame(minHeight: 140)
-                    HStack {
-                        Text("Saved separately from the original transcript")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        if let notesMessage {
-                            Text(notesMessage)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        Button("Save notes") {
-                            do {
-                                try library.saveNotes(sessionNotes, for: session)
-                                notesMessage = "Saved"
-                            } catch {
-                                notesMessage = "Could not save: \(error.localizedDescription)"
-                            }
-                        }
-                        .buttonStyle(.borderedProminent)
-                    }
-                }
-            }
-
-            Divider()
-
-            if let transcript = library.transcript(for: session) {
-                HStack {
-                    Text("Transcript")
-                        .font(.title2.weight(.semibold))
-                    Spacer()
-                    Text("\(transcript.segments.count) segments")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 12) {
-                        ForEach(transcript.segments) { segment in
-                            HStack(alignment: .top, spacing: 12) {
-                                if let audioURL = library.audioURL(for: session) {
-                                    Button(Self.timestamp(segment.startSeconds)) {
-                                        playback.seek(to: segment.startSeconds, in: audioURL)
-                                    }
-                                    .buttonStyle(.plain)
-                                    .font(.system(.caption, design: .monospaced))
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: 64, alignment: .trailing)
-                                    .help("Jump to this point in the recording")
-                                } else {
-                                    Text(Self.timestamp(segment.startSeconds))
-                                        .font(.system(.caption, design: .monospaced))
-                                        .foregroundStyle(.secondary)
-                                        .frame(width: 64, alignment: .trailing)
-                                }
-                                Text(segment.text)
-                                    .textSelection(.enabled)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                        }
-                    }
-                    .padding(.vertical, 6)
-                }
-                .frame(maxHeight: 360)
-            } else {
-                VStack(alignment: .leading, spacing: 12) {
-                    ContentUnavailableView(
-                        "Transcript not available",
-                        systemImage: "text.page",
-                        description: Text(session.state == .recording
-                            ? "This class is still recording."
-                            : "A transcript has not been generated for this class.")
-                    )
-                    if recorder.isTranscribing || recorder.isPreparingSpeechAssets {
-                        ProgressView(recorder.isPreparingSpeechAssets
-                                     ? "Preparing speech recognition…"
-                                     : "Transcribing class audio…")
-                            .frame(maxWidth: .infinity)
-                    }
-                    if let status = recorder.transcriptionMessage {
-                        Text(status)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .textSelection(.enabled)
-                    }
-                    if session.state != .recording, library.audioURL(for: session) != nil {
-                        Button {
-                            recorder.retryTranscription(for: session)
-                        } label: {
-                            Label("Retry transcription", systemImage: "arrow.clockwise")
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(recorder.isTranscribing || recorder.isPreparingSpeechAssets)
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-            Spacer(minLength: 0)
-            }
-            .padding(24)
-            .frame(maxWidth: .infinity, alignment: .topLeading)
+            sessionPendingDeletion = nil
+        } catch {
+            recorder.errorMessage = "Could not delete class: \(error.localizedDescription)"
+            sessionPendingDeletion = nil
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private static func timestamp(_ seconds: Double) -> String {
