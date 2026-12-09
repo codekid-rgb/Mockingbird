@@ -50,6 +50,7 @@ final class RecordingManager: ObservableObject {
         guard !isRecording else { return }
         liveTranscript = ""
         liveTranscriptionMessage = nil
+        diarizationMessage = nil
         isLiveTranscribing = false
         guard let store else {
             errorMessage = "Local session storage is unavailable."
