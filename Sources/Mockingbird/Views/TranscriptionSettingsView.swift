@@ -2,8 +2,8 @@ import SwiftUI
 
 struct TranscriptionSettingsView: View {
     @EnvironmentObject private var recorder: RecordingManager
-    @AppStorage("localLLMEndpoint") private var localLLMEndpoint = "http://127.0.0.1:11434"
-    @AppStorage("localLLMModel") private var localLLMModel = "qwen3.5:9b"
+    @AppStorage("localLLMEndpoint") private var localLLMEndpoint = "http://127.0.0.1:8081"
+    @AppStorage("localLLMModel") private var localLLMModel = "local-model"
     @State private var modelTestMessage: String?
     @State private var isTestingModel = false
 
@@ -103,13 +103,13 @@ struct TranscriptionSettingsView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Label("Local language model", systemImage: "cpu")
                     .font(.headline)
-                Text("Mockingbird connects to Ollama on this Mac. Install Ollama and pull a model before generating summaries or asking questions across classes.")
+                Text("Mockingbird connects to an OpenAI-compatible local inference server, such as llama.cpp or Ollama. It can run on this Mac or another computer on your private LAN.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 TextField("Ollama URL", text: $localLLMEndpoint)
                     .textFieldStyle(.roundedBorder)
-                TextField("Model name (for example qwen3.5:9b)", text: $localLLMModel)
+                TextField("Model name (server-dependent)", text: $localLLMModel)
                     .textFieldStyle(.roundedBorder)
                 HStack {
                     if let modelTestMessage {
