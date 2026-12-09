@@ -76,6 +76,7 @@ struct MainWindow: View {
             }
         }
         .onChange(of: selectedSessionID) { _, _ in
+            playback.stop()
             loadSessionDraft()
         }
         .onChange(of: recorder.isTranscribing) { _, isTranscribing in
@@ -267,6 +268,50 @@ struct MainWindow: View {
                     }
                 }
                 .textFieldStyle(.roundedBorder)
+            }
+
+            if let audioURL = library.audioURL(for: session) {
+                GroupBox("Recording") {
+                    VStack(spacing: 10) {
+                        TimelineView(.periodic(from: .now, by: 0.25)) { _ in
+                            VStack(spacing: 6) {
+                                Slider(
+                                    value: Binding(
+                                        get: { playback.currentTime },
+                                        set: { playback.seek(to: $0) }
+                                    ),
+                                    in: 0...max(playback.duration, 1)
+                                )
+                                HStack {
+                                    Text(Self.timestamp(playback.currentTime))
+                                    Spacer()
+                                    Text(Self.timestamp(playback.duration))
+                                }
+                                .font(.system(.caption, design: .monospaced))
+                                .foregroundStyle(.secondary)
+                            }
+                        }
+                        HStack {
+                            Button {
+                                playback.toggle(url: audioURL)
+                            } label: {
+                                Label(
+                                    playback.isPlaying && playback.audioURL == audioURL ? "Pause" : "Play",
+                                    systemImage: playback.isPlaying && playback.audioURL == audioURL ? "pause.fill" : "play.fill"
+                                )
+                            }
+                            .buttonStyle(.borderedProminent)
+                            Spacer()
+                            if let message = playback.errorMessage {
+                                Text(message)
+                                    .font(.caption)
+                                    .foregroundStyle(.red)
+                                    .lineLimit(2)
+                            }
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
             }
 
             GroupBox("Lecture notes") {
