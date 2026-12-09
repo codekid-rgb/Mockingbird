@@ -5,10 +5,10 @@ struct SpeakerDiarizationService {
     func labelSpeakers(in transcript: TranscriptDocument, using audioURL: URL) async throws -> TranscriptDocument {
         let diarizer = OfflineDiarizerManager()
         let result = try await diarizer.process(audioURL)
-        let speakerIDs = Array(Set(result.segments.map(\\.speakerId))).sorted()
+        let speakerIDs = Array(Set(result.segments.map(\.speakerId))).sorted()
         let labels = Dictionary(
             uniqueKeysWithValues: speakerIDs.enumerated().map { index, identifier in
-                (identifier, "Speaker \\(index + 1)")
+                (identifier, "Speaker \(index + 1)")
             }
         )
 
