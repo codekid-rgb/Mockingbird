@@ -13,6 +13,8 @@ struct MainWindow: View {
     @State private var metadataMessage: String?
     @State private var sessionNotes = ""
     @State private var notesMessage: String?
+    @State private var sessionPendingDeletion: LectureSession?
+    @State private var showDeleteConfirmation = false
 
     private var filteredSessions: [LectureSession] {
         guard !searchText.isEmpty else { return library.sessions }
@@ -45,6 +47,12 @@ struct MainWindow: View {
                                         .foregroundStyle(.secondary)
                                 }
                                 .tag(session.id)
+                                .contextMenu {
+                                    Button("Delete Lecture", systemImage: "trash", role: .destructive) {
+                                        sessionPendingDeletion = session
+                                        showDeleteConfirmation = true
+                                    }
+                                }
                             }
                         }
                     }
@@ -82,6 +90,37 @@ struct MainWindow: View {
         }
         .onChange(of: recorder.isTranscribing) { _, isTranscribing in
             if !isTranscribing { library.refresh() }
+        }
+        .confirmationDialog(
+            "Delete this lecture?",
+            isPresented: $showDeleteConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Delete Lecture", role: .destructive) {
+                deletePendingSession()
+            }
+            Button("Cancel", role: .cancel) {
+                sessionPendingDeletion = nil
+            }
+        } message: {
+            Text("This permanently deletes the recording, transcript, notes, and lecture details from this Mac.")
+        }
+    }
+
+    private func deletePendingSession() {
+        guard let session = sessionPendingDeletion else { return }
+        if let audioURL = library.audioURL(for: session), playback.audioURL == audioURL {
+            playback.stop()
+        }
+        do {
+            try library.delete(session)
+            if selectedSessionID == session.id {
+                selectedSessionID = nil
+            }
+            sessionPendingDeletion = nil
+        } catch {
+            recorder.errorMessage = "Could not delete lecture: \(error.localizedDescription)"
+            sessionPendingDeletion = nil
         }
     }
 
