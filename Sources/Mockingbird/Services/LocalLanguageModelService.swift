@@ -22,11 +22,11 @@ struct LocalLanguageModelService {
     }
 
     var endpoint: String {
-        UserDefaults.standard.string(forKey: "localLLMEndpoint") ?? "http://127.0.0.1:11434"
+        UserDefaults.standard.string(forKey: "localLLMEndpoint") ?? "http://127.0.0.1:8081"
     }
 
     var model: String {
-        UserDefaults.standard.string(forKey: "localLLMModel") ?? "qwen3.5:9b"
+        UserDefaults.standard.string(forKey: "localLLMModel") ?? "local-model"
     }
 
     func generate(system: String, prompt: String) async throws -> String {
@@ -35,7 +35,7 @@ struct LocalLanguageModelService {
               baseURL.host != nil else {
             throw ModelError.invalidEndpoint
         }
-        let url = baseURL.appendingPathComponent("api/chat")
+        let url = baseURL.appendingPathComponent("v1/chat/completions")
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.timeoutInterval = 240
@@ -59,7 +59,9 @@ struct LocalLanguageModelService {
             throw ModelError.server(body)
         }
         guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let message = object["message"] as? [String: Any],
+              let choices = object["choices"] as? [[String: Any]],
+              let firstChoice = choices.first,
+              let message = firstChoice["message"] as? [String: Any],
               let content = message["content"] as? String else {
             throw ModelError.invalidResponse
         }
