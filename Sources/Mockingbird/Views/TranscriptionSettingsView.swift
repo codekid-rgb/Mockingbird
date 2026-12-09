@@ -107,7 +107,7 @@ struct TranscriptionSettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                TextField("Ollama URL", text: $localLLMEndpoint)
+                TextField("Server base URL (for example http://192.168.1.20:8081)", text: $localLLMEndpoint)
                     .textFieldStyle(.roundedBorder)
                 TextField("Model name (server-dependent)", text: $localLLMModel)
                     .textFieldStyle(.roundedBorder)
@@ -126,7 +126,7 @@ struct TranscriptionSettingsView: View {
                 }
             }
 
-            Label("Audio, transcripts, summaries, and questions stay on this Mac. The configured model is called through the local Ollama service.", systemImage: "lock.shield")
+            Label("Audio and transcripts remain on this Mac. Summary and Q&A text is sent only to the model server address you configure.", systemImage: "lock.shield")
 
                 .font(.footnote)
                 .foregroundStyle(.secondary)
