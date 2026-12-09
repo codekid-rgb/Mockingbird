@@ -8,7 +8,7 @@ The repository is being bootstrapped as a native Swift application. The initial 
 
 ## Requirements
 
-- macOS 27 or later (the deployment target may be adjusted after validating the installed SDK).
+- macOS 15 or later; the intended development and primary test machine is the user's current macOS 27 release.
 - Xcode with the matching macOS SDK and Swift toolchain.
 - Microphone access.
 
