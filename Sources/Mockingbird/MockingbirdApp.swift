@@ -12,8 +12,8 @@ struct MockingbirdApp: App {
                 .environmentObject(library)
                 .frame(minWidth: 760, minHeight: 540)
                 .task {
-                    library.refresh()
                     recorder.recoverInterruptedSessions()
+                    library.refresh()
                 }
         }
         .commands {
