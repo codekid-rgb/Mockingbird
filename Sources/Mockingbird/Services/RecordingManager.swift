@@ -11,6 +11,7 @@ final class RecordingManager: ObservableObject {
     private let engine = AVAudioEngine()
     private var audioFile: AVAudioFile?
     private var store: SessionStore?
+    private var sleepAssertion: NSObjectProtocol?
 
     init() {
         do {
@@ -79,6 +80,10 @@ final class RecordingManager: ObservableObject {
             engine.prepare()
             try engine.start()
             currentSession = session
+            sleepAssertion = ProcessInfo.processInfo.beginActivity(
+                options: [.userInitiated, .idleSystemSleepDisabled],
+                reason: "Mockingbird is recording a lecture"
+            )
             isRecording = true
             errorMessage = nil
         } catch {
@@ -93,6 +98,10 @@ final class RecordingManager: ObservableObject {
         engine.stop()
         engine.inputNode.removeTap(onBus: 0)
         audioFile = nil
+        if let sleepAssertion {
+            ProcessInfo.processInfo.endActivity(sleepAssertion)
+            self.sleepAssertion = nil
+        }
 
         session.endedAt = .now
         session.state = .completed
