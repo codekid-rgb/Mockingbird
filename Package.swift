@@ -8,7 +8,7 @@ let package = Package(
         .executable(name: "Mockingbird", targets: ["Mockingbird"])
     ],
     dependencies: [
-        .package(url: "https://github.com/FluidInference/FluidAudio.git", from: "0.18.6")
+        .package(url: "https://github.com/FluidInference/FluidAudio.git", exact: "0.18.6")
     ],
     targets: [
         .executableTarget(
