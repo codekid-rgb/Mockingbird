@@ -9,11 +9,13 @@ on:
 
 jobs:
   build:
-    runs-on: macos-26
+    # GitHub's Xcode 27 image runs on macOS 27 (Apple Silicon).
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
       - name: Show Xcode and Swift versions
         run: |
+          sw_vers
           xcodebuild -version
           swift --version
       - name: Resolve package
@@ -22,3 +24,5 @@ jobs:
         run: swift build --configuration release
       - name: Test
         run: swift test --parallel
+      - name: Build application bundle
+        run: bash Scripts/build-app.sh
