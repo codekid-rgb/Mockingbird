@@ -60,7 +60,12 @@ final class RecordingManager: ObservableObject {
         guard !isRecording else { return }
 
         do {
-            let session = LectureSession(title: title, subject: subject)
+            let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+            let cleanSubject = subject.trimmingCharacters(in: .whitespacesAndNewlines)
+            let session = LectureSession(
+                title: cleanTitle.isEmpty ? "Untitled lecture" : cleanTitle,
+                subject: cleanSubject.isEmpty ? "Unsorted" : cleanSubject
+            )
             let directory = store.directory(for: session)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try store.write(session)
@@ -149,7 +154,7 @@ final class RecordingManager: ObservableObject {
     }
 
     func retryTranscription(for session: LectureSession) {
-        guard !isRecording, !isTranscribing,
+        guard !isRecording, !isTranscribing, !isPreparingSpeechAssets,
               let store,
               FileManager.default.fileExists(atPath: store.audioURL(for: session).path) else {
             transcriptionMessage = "The saved audio is unavailable or transcription is already running."
