@@ -172,24 +172,29 @@ struct MainWindow: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                if let transcript = library.transcript(for: session) {
-                    Menu {
+                Menu {
+                    if let transcript = library.transcript(for: session) {
                         ShareLink(item: transcript.markdown) {
-                            Label("Markdown", systemImage: "doc.text")
+                            Label("Transcript as Markdown", systemImage: "doc.text")
                         }
                         if let json = transcript.json {
                             ShareLink(item: json) {
-                                Label("JSON", systemImage: "curlybraces")
+                                Label("Transcript as JSON", systemImage: "curlybraces")
                             }
                         }
                         ShareLink(item: transcript.plainText) {
-                            Label("Plain text", systemImage: "text.alignleft")
+                            Label("Transcript as plain text", systemImage: "text.alignleft")
                         }
-                    } label: {
-                        Label("Export", systemImage: "square.and.arrow.up")
                     }
-                    .menuStyle(.borderedButton)
+                    if let audioURL = library.audioURL(for: session) {
+                        ShareLink(item: audioURL) {
+                            Label("Original audio", systemImage: "waveform")
+                        }
+                    }
+                } label: {
+                    Label("Export", systemImage: "square.and.arrow.up")
                 }
+                .menuStyle(.borderedButton)
             }
 
             GroupBox("Lecture details") {
@@ -265,13 +270,25 @@ struct MainWindow: View {
                     .padding(.vertical, 6)
                 }
             } else {
-                ContentUnavailableView(
-                    "Transcript not available",
-                    systemImage: "text.page",
-                    description: Text(session.state == .recording
-                        ? "This session is still recording."
-                        : "A transcript has not been generated for this session.")
-                )
+                VStack(alignment: .leading, spacing: 12) {
+                    ContentUnavailableView(
+                        "Transcript not available",
+                        systemImage: "text.page",
+                        description: Text(session.state == .recording
+                            ? "This session is still recording."
+                            : "A transcript has not been generated for this session.")
+                    )
+                    if session.state != .recording, library.audioURL(for: session) != nil {
+                        Button {
+                            recorder.retryTranscription(for: session)
+                        } label: {
+                            Label("Retry transcription", systemImage: "arrow.clockwise")
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(recorder.isTranscribing)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             Spacer(minLength: 0)
         }
