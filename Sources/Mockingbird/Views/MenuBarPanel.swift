@@ -77,6 +77,22 @@ struct MenuBarPanel: View {
                 Label("Transcribing saved audio…", systemImage: "waveform")
                     .font(.caption)
             }
+
+            if !recorder.speechAssetsReady && !recorder.isPreparingSpeechAssets && !recorder.isRecording {
+                Button {
+                    recorder.prepareSpeechAssets()
+                } label: {
+                    Label("Prepare speech recognition", systemImage: "arrow.down.circle")
+                }
+                .buttonStyle(.borderless)
+            } else if recorder.isPreparingSpeechAssets {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Preparing speech recognition…")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
             if let message = recorder.transcriptionMessage {
                 Text(message)
                     .font(.caption)
