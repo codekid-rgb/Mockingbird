@@ -148,6 +148,16 @@ final class RecordingManager: ObservableObject {
         }
     }
 
+    func retryTranscription(for session: LectureSession) {
+        guard !isRecording, !isTranscribing,
+              let store,
+              FileManager.default.fileExists(atPath: store.audioURL(for: session).path) else {
+            transcriptionMessage = "The saved audio is unavailable or transcription is already running."
+            return
+        }
+        Task { await transcribe(session) }
+    }
+
     private func transcribe(_ session: LectureSession) async {
         guard let store else {
             transcriptionMessage = "Audio is saved, but local session storage is unavailable for transcription."
