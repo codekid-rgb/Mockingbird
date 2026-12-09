@@ -21,7 +21,14 @@ swift build
 swift run
 ```
 
-For a distributable signed application bundle, use the Xcode project/build configuration added as the app packaging milestone.
+To build a local `.app` bundle with the microphone privacy description included:
+
+```sh
+bash Scripts/build-app.sh
+open dist/Mockingbird.app
+```
+
+The generated `.app` is unsigned. Signing and notarization are release tasks.
 
 ## Data and privacy
 
