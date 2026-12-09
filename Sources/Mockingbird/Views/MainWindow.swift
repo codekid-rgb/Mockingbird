@@ -31,7 +31,7 @@ struct MainWindow: View {
             List(selection: $selectedSessionID) {
                 if filteredSessions.isEmpty {
                     ContentUnavailableView(
-                        searchText.isEmpty ? "No lectures yet" : "No matching lectures",
+                        searchText.isEmpty ? "No classes yet" : "No matching classes",
                         systemImage: searchText.isEmpty ? "waveform" : "magnifyingglass",
                         description: Text(searchText.isEmpty
                             ? "Start a recording and it will appear here."
@@ -49,7 +49,7 @@ struct MainWindow: View {
                                 }
                                 .tag(session.id)
                                 .contextMenu {
-                                    Button("Delete Lecture", systemImage: "trash", role: .destructive) {
+                                    Button("Delete Class", systemImage: "trash", role: .destructive) {
                                         sessionPendingDeletion = session
                                         showDeleteConfirmation = true
                                     }
@@ -94,18 +94,18 @@ struct MainWindow: View {
             if !isTranscribing { library.refresh() }
         }
         .confirmationDialog(
-            "Delete this lecture?",
+            "Delete this class?",
             isPresented: $showDeleteConfirmation,
             titleVisibility: .visible
         ) {
-            Button("Delete Lecture", role: .destructive) {
+            Button("Delete Class", role: .destructive) {
                 deletePendingSession()
             }
             Button("Cancel", role: .cancel) {
                 sessionPendingDeletion = nil
             }
         } message: {
-            Text("This permanently deletes the recording, transcript, notes, and lecture details from this Mac.")
+            Text("This permanently deletes the recording, transcript, notes, and class details from this Mac.")
         }
     }
 
@@ -123,7 +123,7 @@ struct MainWindow: View {
             }
             sessionPendingDeletion = nil
         } catch {
-            recorder.errorMessage = "Could not delete lecture: \(error.localizedDescription)"
+            recorder.errorMessage = "Could not delete class: \(error.localizedDescription)"
             sessionPendingDeletion = nil
         }
     }
@@ -145,67 +145,115 @@ struct MainWindow: View {
     }
 
     private var recordingHome: some View {
-        VStack(spacing: 18) {
-            Image(systemName: recorder.isRecording ? "waveform.circle.fill" : "waveform.circle")
-                .font(.system(size: 54))
-                .foregroundColor(recorder.isRecording ? .red : .secondary)
-            Text(recorder.isRecording ? "Recording lecture" : "Ready to record")
-                .font(.title2.weight(.semibold))
-            if let session = recorder.currentSession {
-                Text(session.subject + " · " + session.title)
+        VStack(spacing: 22) {
+            VStack(spacing: 10) {
+                ZStack {
+                    Circle()
+                        .fill((recorder.isRecording ? Color.red : Color.accentColor).opacity(0.10))
+                        .frame(width: 88, height: 88)
+                    Image(systemName: recorder.isRecording ? "waveform" : "waveform.badge.mic")
+                        .font(.system(size: 36, weight: .medium))
+                        .foregroundStyle(recorder.isRecording ? .red : Color.accentColor)
+                }
+                Text(recorder.isRecording ? "Class in progress" : "Ready for class")
+                    .font(.largeTitle.weight(.semibold))
+                Text(recorder.isRecording
+                     ? "Your audio is being saved on this Mac."
+                     : "Create a recording for today's class.")
+                    .font(.callout)
                     .foregroundStyle(.secondary)
-                TimelineView(.periodic(from: .now, by: 1)) { context in
-                    Text(Self.duration(from: session.startedAt, to: context.date))
-                        .font(.system(.title3, design: .monospaced))
-                        .foregroundStyle(.red)
-                        .monospacedDigit()
-                }
-            } else {
-                VStack(spacing: 10) {
-                    TextField("Lecture title (optional)", text: $title)
-                        .textFieldStyle(.roundedBorder)
-                        .frame(maxWidth: 320)
-                    TextField("Subject (optional)", text: $subject)
-                        .textFieldStyle(.roundedBorder)
-                        .frame(maxWidth: 320)
-                }
             }
+            .frame(maxWidth: .infinity)
+
+            if let session = recorder.currentSession {
+                GroupBox {
+                    VStack(spacing: 12) {
+                        HStack {
+                            Label(session.subject, systemImage: "book.closed")
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Label("Recording", systemImage: "record.circle.fill")
+                                .foregroundStyle(.red)
+                                .font(.caption.weight(.semibold))
+                        }
+                        Text(session.title)
+                            .font(.title2.weight(.semibold))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        TimelineView(.periodic(from: .now, by: 1)) { context in
+                            Text(Self.duration(from: session.startedAt, to: context.date))
+                                .font(.system(size: 34, weight: .medium, design: .monospaced))
+                                .monospacedDigit()
+                                .foregroundStyle(.red)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                    .padding(8)
+                }
+                .frame(maxWidth: 460)
+            } else {
+                GroupBox("New class") {
+                    VStack(spacing: 12) {
+                        TextField("Class name (optional)", text: $title)
+                            .textFieldStyle(.roundedBorder)
+                        TextField("Subject (optional)", text: $subject)
+                            .textFieldStyle(.roundedBorder)
+                    }
+                    .padding(8)
+                }
+                .frame(maxWidth: 460)
+            }
+
             Button {
                 if recorder.isRecording {
                     recorder.stopRecording()
                     library.refresh()
                 } else {
                     recorder.startRecording(
-                        title: title.isEmpty ? "Untitled lecture" : title,
+                        title: title.isEmpty ? "Untitled class" : title,
                         subject: subject.isEmpty ? "Unsorted" : subject
                     )
                 }
             } label: {
                 Label(recorder.isRecording ? "Stop recording" : "Start recording",
                       systemImage: recorder.isRecording ? "stop.fill" : "record.circle")
-                    .frame(minWidth: 180)
+                    .font(.headline)
+                    .frame(minWidth: 190, minHeight: 30)
             }
             .buttonStyle(.borderedProminent)
+            .controlSize(.large)
             .tint(recorder.isRecording ? .red : .accentColor)
 
             if let message = recorder.errorMessage ?? library.storageError {
-                Text(message)
+                Label(message, systemImage: "exclamationmark.triangle.fill")
                     .font(.callout)
                     .foregroundStyle(.red)
-                    .frame(maxWidth: 460)
+                    .frame(maxWidth: 460, alignment: .leading)
+                    .textSelection(.enabled)
             }
 
-            if !recorder.isRecording && !recorder.isTranscribing && !recorder.isPreparingSpeechAssets {
-                Button("Prepare speech recognition for offline use") {
-                    recorder.prepareSpeechAssets()
+            if recorder.isTranscribing || recorder.isPreparingSpeechAssets {
+                HStack(spacing: 10) {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text(recorder.isPreparingSpeechAssets
+                         ? "Preparing offline speech recognition…"
+                         : "Transcribing class audio…")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
                 }
-                .buttonStyle(.bordered)
+            } else if !recorder.isRecording {
+                Button {
+                    recorder.prepareSpeechAssets()
+                } label: {
+                    Label(
+                        recorder.speechAssetsReady ? "Offline speech recognition is ready" : "Prepare offline speech recognition",
+                        systemImage: recorder.speechAssetsReady ? "checkmark.circle" : "arrow.down.circle"
+                    )
+                }
+                .buttonStyle(.borderless)
                 .disabled(recorder.speechAssetsReady)
             }
-            if recorder.isTranscribing || recorder.isPreparingSpeechAssets {
-                ProgressView()
-                    .controlSize(.small)
-            }
+
             if let status = recorder.transcriptionMessage {
                 Text(status)
                     .font(.footnote)
@@ -214,15 +262,13 @@ struct MainWindow: View {
                     .frame(maxWidth: 460)
             }
 
-            Divider().frame(maxWidth: 420)
-            Text("Audio and transcripts stay on this Mac. Speech recognition uses Apple's on-device SpeechAnalyzer.")
+            Label("Audio and transcripts stay on this Mac", systemImage: "lock.shield")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 420)
+                .padding(.top, 4)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(28)
+        .padding(32)
     }
 
     private func sessionDetail(_ session: LectureSession) -> some View {
@@ -265,13 +311,13 @@ struct MainWindow: View {
                         }
                     }
                     if let directoryURL = library.directoryURL(for: session) {
-                        Button("Show lecture files in Finder", systemImage: "folder") {
+                        Button("Show class files in Finder", systemImage: "folder") {
                             NSWorkspace.shared.activateFileViewerSelecting([directoryURL])
                         }
                     }
                     if !library.notes(for: session).isEmpty {
                         ShareLink(item: library.notes(for: session)) {
-                            Label("Lecture notes as Markdown", systemImage: "note.text")
+                            Label("Class notes as Markdown", systemImage: "note.text")
                         }
                     }
                 } label: {
@@ -280,9 +326,9 @@ struct MainWindow: View {
                 .menuStyle(.borderedButton)
             }
 
-            GroupBox("Lecture details") {
+            GroupBox("Class details") {
                 VStack(alignment: .leading, spacing: 10) {
-                    TextField("Lecture title", text: $editedTitle)
+                    TextField("Class name", text: $editedTitle)
                     TextField("Subject", text: $editedSubject)
                     HStack {
                         Text("Recorded")
@@ -310,7 +356,7 @@ struct MainWindow: View {
                             var updated = session
                             updated.title = editedTitle.trimmingCharacters(in: .whitespacesAndNewlines)
                             updated.subject = editedSubject.trimmingCharacters(in: .whitespacesAndNewlines)
-                            if updated.title.isEmpty { updated.title = "Untitled lecture" }
+                            if updated.title.isEmpty { updated.title = "Untitled class" }
                             if updated.subject.isEmpty { updated.subject = "Unsorted" }
                             do {
                                 try library.update(updated)
@@ -326,7 +372,7 @@ struct MainWindow: View {
             }
 
             if let audioURL = library.audioURL(for: session) {
-                GroupBox("Recording") {
+                GroupBox("Class audio") {
                     VStack(spacing: 10) {
                         TimelineView(.periodic(from: .now, by: 0.25)) { _ in
                             VStack(spacing: 6) {
@@ -379,7 +425,7 @@ struct MainWindow: View {
                 }
             }
 
-            GroupBox("Lecture notes") {
+            GroupBox("Class notes") {
                 VStack(alignment: .leading, spacing: 10) {
                     TextEditor(text: $sessionNotes)
                         .font(.body)
