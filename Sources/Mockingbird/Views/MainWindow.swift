@@ -250,6 +250,12 @@ struct MainWindow: View {
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
+                    Button {
+                        showStudyAssistant = true
+                    } label: {
+                        Label("Ask your classes", systemImage: "sparkles")
+                    }
+                    .buttonStyle(.bordered)
                     Image(systemName: recorder.isRecording ? "waveform" : "waveform.badge.mic")
                         .font(.system(size: 34, weight: .medium))
                         .foregroundStyle(recorder.isRecording ? Color.red : Color.accentColor)
@@ -638,6 +644,11 @@ struct MainWindow: View {
         if !library.notes(for: session).isEmpty {
             ShareLink(item: library.notes(for: session)) {
                 Label("Class notes as Markdown", systemImage: "note.text")
+            }
+        }
+        if let summary = library.summary(for: session) {
+            ShareLink(item: summary) {
+                Label("AI summary as Markdown", systemImage: "sparkles")
             }
         }
     }
