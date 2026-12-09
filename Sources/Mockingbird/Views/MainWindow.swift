@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct MainWindow: View {
@@ -261,6 +262,11 @@ struct MainWindow: View {
                     if let audioURL = library.audioURL(for: session) {
                         ShareLink(item: audioURL) {
                             Label("Original audio", systemImage: "waveform")
+                        }
+                    }
+                    if let directoryURL = library.directoryURL(for: session) {
+                        Button("Show lecture files in Finder", systemImage: "folder") {
+                            NSWorkspace.shared.activateFileViewerSelecting([directoryURL])
                         }
                     }
                     if !library.notes(for: session).isEmpty {
