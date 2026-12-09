@@ -12,7 +12,7 @@ struct SpeechTranscriptionService {
         var errorDescription: String? {
             switch self {
             case .unsupportedOperatingSystem:
-                return "SpeechAnalyzer file transcription requires macOS 27 or later."
+                return "SpeechAnalyzer transcription requires macOS 26 or later."
             case .unavailable:
                 return "Apple's on-device speech transcriber is unavailable on this Mac."
             case .unsupportedLocale(let locale):
@@ -24,7 +24,7 @@ struct SpeechTranscriptionService {
     }
 
     func prepare(localeIdentifier: String = "en-CA") async throws {
-        guard #available(macOS 27.0, *) else {
+        guard #available(macOS 26.0, *) else {
             throw TranscriptionError.unsupportedOperatingSystem
         }
         guard SpeechTranscriber.isAvailable else {
@@ -67,12 +67,7 @@ struct SpeechTranscriptionService {
             try await request.downloadAndInstall()
         }
 
-        let asset = AVURLAsset(url: audioURL)
-        let provider = try await AssetInputSequenceProvider.provider(
-            from: asset,
-            compatibleWith: [transcriber],
-            priority: .userInitiated
-        )
+        let audioFile = try AVAudioFile(forReading: audioURL)
         let analyzer = SpeechAnalyzer(modules: [transcriber])
 
         let resultTask = Task { () throws -> [TranscriptSegment] in
@@ -94,7 +89,7 @@ struct SpeechTranscriptionService {
         }
 
         do {
-            let lastSampleTime = try await analyzer.analyzeSequence(provider.analyzerInputs)
+            let lastSampleTime = try await analyzer.analyzeSequence(from: audioFile)
             if let lastSampleTime {
                 try await analyzer.finalizeAndFinish(through: lastSampleTime)
             } else {
