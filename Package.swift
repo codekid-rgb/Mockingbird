@@ -11,6 +11,11 @@ let package = Package(
         .executableTarget(
             name: "Mockingbird",
             path: "Sources/Mockingbird"
+        ),
+        .testTarget(
+            name: "MockingbirdTests",
+            dependencies: ["Mockingbird"],
+            path: "Tests/MockingbirdTests"
         )
     ],
     swiftLanguageModes: [.v5]
