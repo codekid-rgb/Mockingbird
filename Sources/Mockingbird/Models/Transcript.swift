@@ -6,13 +6,16 @@ struct TranscriptSegment: Codable, Identifiable, Hashable {
     let endSeconds: Double
     let text: String
     let isFinal: Bool
+    var speakerLabel: String?
 
-    init(id: UUID = UUID(), startSeconds: Double, endSeconds: Double, text: String, isFinal: Bool) {
+    init(id: UUID = UUID(), startSeconds: Double, endSeconds: Double, text: String,
+         isFinal: Bool, speakerLabel: String? = nil) {
         self.id = id
         self.startSeconds = startSeconds
         self.endSeconds = endSeconds
         self.text = text
         self.isFinal = isFinal
+        self.speakerLabel = speakerLabel
     }
 }
 
@@ -21,10 +24,15 @@ struct TranscriptDocument: Codable {
     let generatedAt: Date
     let localeIdentifier: String
     let engine: String
-    let segments: [TranscriptSegment]
+    var segments: [TranscriptSegment]
 
     var plainText: String {
-        segments.map(\.text).joined(separator: " ")
+        segments.map { segment in
+            if let speaker = segment.speakerLabel, !speaker.isEmpty {
+                return "\(speaker): \(segment.text)"
+            }
+            return segment.text
+        }.joined(separator: " ")
     }
 
     var json: String? {
@@ -39,7 +47,8 @@ struct TranscriptDocument: Codable {
         let formatter = ISO8601DateFormatter()
         let rows = segments.map { segment in
             let timestamp = Self.timestamp(segment.startSeconds)
-            return "- **[\(timestamp)]** \(segment.text)"
+            let speaker = segment.speakerLabel.map { "**\($0):** " } ?? ""
+            return "- **[\(timestamp)]** \(speaker)\(segment.text)"
         }.joined(separator: "\n")
 
         return """
