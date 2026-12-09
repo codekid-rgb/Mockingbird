@@ -22,6 +22,14 @@ final class SessionLibrary: ObservableObject {
         sessions = store.loadAll()
     }
 
+    func update(_ session: LectureSession) throws {
+        guard let store else {
+            throw LibraryError.storageUnavailable
+        }
+        try store.write(session)
+        refresh()
+    }
+
     func transcript(for session: LectureSession) -> TranscriptDocument? {
         store?.loadTranscript(for: session)
     }
@@ -41,5 +49,12 @@ final class SessionLibrary: ObservableObject {
             try? store.write(session)
         }
         refresh()
+    }
+
+    private enum LibraryError: LocalizedError {
+        case storageUnavailable
+        var errorDescription: String? {
+            "The local session library is unavailable."
+        }
     }
 }
