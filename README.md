@@ -4,11 +4,11 @@ A local-first macOS lecture companion. Mockingbird records permitted classes, tr
 
 ## Status
 
-The repository is being bootstrapped as a native Swift application. The initial milestone establishes the macOS app shell, menu-bar status, local audio capture, and recoverable session storage. The current transcription milestone adds Apple's on-device SpeechAnalyzer file pipeline and Markdown/JSON transcript export. Live partial transcription, speaker diarization, local language models, and note intelligence remain subsequent milestones.
+The repository is being bootstrapped as a native Swift application. The initial milestone establishes the macOS app shell, menu-bar status, local audio capture, and recoverable session storage. The current transcription milestone adds Apple's on-device SpeechAnalyzer post-recording file pipeline, an offline speech-asset preparation action, and timestamped Markdown/JSON transcript export. Completed recordings are transcribed automatically when the model is available. Live partial transcription, speaker diarization, local language models, and note intelligence remain subsequent milestones.
 
 ## Requirements
 
-- macOS 15 or later; the intended development and primary test machine is the user's current macOS 27 release.
+- macOS 15 or later for the base app. Apple's SpeechAnalyzer transcription requires macOS 26 or later; the intended primary machine is an Apple Silicon Mac running macOS 27.
 - Xcode with the matching macOS SDK and Swift toolchain.
 - Microphone access.
 
@@ -38,7 +38,7 @@ All session data is stored locally under:
 
 A session stores its audio and metadata locally. No audio is uploaded. The app shows a persistent red recording indicator in the menu bar while capture is active.
 
-Recording must only be used where permitted by applicable law, school policy, and the people involved. The first-run notice explains this responsibility; Mockingbird does not interrupt every session with a confirmation dialog.
+Recording must only be used where permitted by applicable law, school policy, and the people involved. A one-time recording-responsibility notice is planned; Mockingbird does not interrupt every session with a confirmation dialog.
 
 ## Design principles
 
