@@ -68,9 +68,9 @@ struct MainWindow: View {
                     Button {
                         selectedSessionID = nil
                     } label: {
-                        Label("New recording", systemImage: "plus")
+                        Label("New class", systemImage: "plus")
                     }
-                    .help("Prepare a new recording")
+                    .help("Prepare a new class recording")
                 }
             }
         } detail: {
