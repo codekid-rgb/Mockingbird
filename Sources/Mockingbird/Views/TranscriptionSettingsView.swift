@@ -35,9 +35,9 @@ struct TranscriptionSettingsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 5) {
-                Label("Speech recognition", systemImage: "waveform")
+                Label("Speech & study AI", systemImage: "waveform")
                     .font(.title2.weight(.semibold))
-                Text("Choose the language used when Mockingbird creates a transcript from a saved class recording.")
+                Text("Configure on-device transcription, automatic speaker separation, and your private language model for class summaries and study questions.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
