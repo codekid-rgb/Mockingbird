@@ -10,8 +10,7 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "Mockingbird",
-            path: "Sources/Mockingbird",
-            resources: [.process("Resources")]
+            path: "Sources/Mockingbird"
         )
     ],
     swiftLanguageModes: [.v5]
