@@ -15,7 +15,7 @@ struct LectureSession: Codable, Identifiable, Hashable {
     var state: State
     var audioFile: String
 
-    init(id: UUID = UUID(), title: String = "Untitled lecture", subject: String = "Unsorted",
+    init(id: UUID = UUID(), title: String = "Untitled class", subject: String = "Unsorted",
          startedAt: Date = .now, endedAt: Date? = nil, state: State = .recording,
          audioFile: String = "audio.caf") {
         self.id = id
