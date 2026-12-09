@@ -3,6 +3,7 @@ import SwiftUI
 struct MainWindow: View {
     @EnvironmentObject private var recorder: RecordingManager
     @EnvironmentObject private var library: SessionLibrary
+    @EnvironmentObject private var playback: AudioPlaybackManager
     @State private var title = ""
     @State private var subject = ""
     @State private var searchText = ""
