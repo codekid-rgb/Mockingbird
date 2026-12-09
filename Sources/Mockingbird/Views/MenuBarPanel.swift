@@ -31,6 +31,17 @@ struct MenuBarPanel: View {
             }
             .keyboardShortcut(.space, modifiers: [])
 
+            if recorder.isTranscribing {
+                Label("Transcribing saved audio…", systemImage: "waveform")
+                    .font(.caption)
+            }
+            if let message = recorder.transcriptionMessage {
+                Text(message)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
             if let message = recorder.errorMessage {
                 Text(message)
                     .font(.caption)
