@@ -1127,6 +1127,24 @@ struct MainWindow: View {
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
             }
+            if !isGeneratingSummary,
+               !summaryOutput.isEmpty,
+               summaryMessage != "Saved locally as summary.md." {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Partial model output")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    ScrollView {
+                        Text(summaryOutput)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(12)
+                    }
+                    .frame(maxHeight: 360)
+                    .background(.background, in: RoundedRectangle(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.quaternary))
+                }
+            }
             Spacer(minLength: 0)
         }
         .padding(24)
