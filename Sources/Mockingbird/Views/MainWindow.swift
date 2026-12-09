@@ -226,6 +226,12 @@ struct MainWindow: View {
 
     private func sessionDetail(_ session: LectureSession) -> some View {
         VStack(alignment: .leading, spacing: 16) {
+            if let message = recorder.errorMessage {
+                Text(message)
+                    .font(.callout)
+                    .foregroundStyle(.red)
+                    .textSelection(.enabled)
+            }
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(session.title)
