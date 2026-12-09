@@ -21,7 +21,7 @@ final class LiveTranscriptionService {
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
 
-    func start(localeIdentifier: String, onUpdate: @escaping (String, Bool) -> Void) throws {
+    func start(localeIdentifier: String, onUpdate: @escaping (String, Bool, String?) -> Void) throws {
         guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: localeIdentifier)),
               recognizer.isAvailable else {
             throw ServiceError.unavailable
@@ -41,12 +41,12 @@ final class LiveTranscriptionService {
                 let text = result.bestTranscription.formattedString
                 let isFinal = result.isFinal
                 DispatchQueue.main.async {
-                    onUpdate(text, isFinal)
+                    onUpdate(text, isFinal, nil)
                 }
             }
-            if error != nil {
+            else if let error {
                 DispatchQueue.main.async {
-                    onUpdate("", true)
+                    onUpdate("", true, error.localizedDescription)
                 }
             }
         }
