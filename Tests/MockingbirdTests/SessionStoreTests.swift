@@ -54,4 +54,64 @@ final class SessionStoreTests: XCTestCase {
         let session = LectureSession(title: "No notes")
         XCTAssertEqual(store.loadNotes(for: session), "")
     }
+    func testTranscriptSpeakerLabelsRoundTrip() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("MockingbirdTests-\\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let store = try SessionStore(rootURL: root)
+        let session = LectureSession(title: "Discussion", state: .completed)
+        let transcript = TranscriptDocument(
+            sessionID: session.id,
+            generatedAt: .now,
+            localeIdentifier: "en-CA",
+            engine: "Test",
+            segments: [
+                TranscriptSegment(startSeconds: 12, endSeconds: 15, text: "Good morning.", isFinal: true, speakerLabel: "Instructor")
+            ]
+        )
+
+        try store.writeTranscript(transcript, for: session)
+        let loaded = try XCTUnwrap(store.loadTranscript(for: session))
+        XCTAssertEqual(loaded.segments.first?.speakerLabel, "Instructor")
+        XCTAssertTrue(loaded.markdown.contains("Instructor:"))
+    }
+
+    func testLegacyTranscriptWithoutSpeakerLabelStillDecodes() throws {
+        let json = """
+        {
+          "sessionID": "00000000-0000-0000-0000-000000000001",
+          "generatedAt": "2026-12-01T12:00:00Z",
+          "localeIdentifier": "en-CA",
+          "engine": "Legacy",
+          "segments": [
+            {
+              "id": "00000000-0000-0000-0000-000000000002",
+              "startSeconds": 1,
+              "endSeconds": 2,
+              "text": "Existing transcript",
+              "isFinal": true
+            }
+          ]
+        }
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let transcript = try decoder.decode(TranscriptDocument.self, from: Data(json.utf8))
+        XCTAssertNil(transcript.segments.first?.speakerLabel)
+        XCTAssertEqual(transcript.plainText, "Existing transcript")
+    }
+
+    func testSummaryMarkdownRoundTrip() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("MockingbirdTests-\\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let store = try SessionStore(rootURL: root)
+        let session = LectureSession(title: "Thermodynamics", state: .completed)
+        let summary = "# Overview\\n\\nEnergy is conserved."
+        try store.writeSummary(summary, for: session)
+        XCTAssertEqual(store.loadSummary(for: session), summary)
+    }
+
 }
