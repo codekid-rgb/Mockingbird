@@ -1,6 +1,15 @@
 import SwiftUI
 
 struct MenuBarPanel: View {
+    private static func duration(from start: Date, to end: Date) -> String {
+        let total = max(0, Int(end.timeIntervalSince(start)))
+        let hours = total / 3_600
+        let minutes = (total % 3_600) / 60
+        let seconds = total % 60
+        return hours > 0
+            ? String(format: "%d:%02d:%02d", hours, minutes, seconds)
+            : String(format: "%02d:%02d", minutes, seconds)
+    }
     @EnvironmentObject private var recorder: RecordingManager
     @EnvironmentObject private var library: SessionLibrary
 
@@ -19,6 +28,12 @@ struct MenuBarPanel: View {
                 Text(session.title)
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    Text(Self.duration(from: session.startedAt, to: context.date))
+                        .font(.system(.title3, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(.red)
+                }
             }
 
             Button(recorder.isRecording ? "Stop recording" : "Start recording") {
