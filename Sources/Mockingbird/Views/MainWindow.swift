@@ -150,7 +150,7 @@ struct MainWindow: View {
                         Image(systemName: "gearshape")
                     }
                     .buttonStyle(.borderless)
-                    .help("Speech recognition settings")
+                    .help("Speech and AI settings")
                 }
 
                 Button {
@@ -1148,6 +1148,7 @@ struct MainWindow: View {
             sessionNotes = ""
             metadataMessage = nil
             notesMessage = nil
+            summaryMessage = nil
             return
         }
         editedTitle = session.title
@@ -1155,6 +1156,7 @@ struct MainWindow: View {
         sessionNotes = library.notes(for: session)
         metadataMessage = nil
         notesMessage = nil
+        summaryMessage = nil
     }
 
     private func deletePendingSession() {
