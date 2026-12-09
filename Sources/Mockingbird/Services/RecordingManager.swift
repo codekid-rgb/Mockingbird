@@ -34,7 +34,7 @@ final class RecordingManager: ObservableObject {
         }
     }
 
-    func startRecording(title: String = "Untitled lecture", subject: String = "Unsorted") {
+    func startRecording(title: String = "Untitled class", subject: String = "Unsorted") {
         guard !isRecording else { return }
         guard let store else {
             errorMessage = "Local session storage is unavailable."
@@ -70,7 +70,7 @@ final class RecordingManager: ObservableObject {
             let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
             let cleanSubject = subject.trimmingCharacters(in: .whitespacesAndNewlines)
             let session = LectureSession(
-                title: cleanTitle.isEmpty ? "Untitled lecture" : cleanTitle,
+                title: cleanTitle.isEmpty ? "Untitled class" : cleanTitle,
                 subject: cleanSubject.isEmpty ? "Unsorted" : cleanSubject
             )
             let directory = store.directory(for: session)
@@ -101,7 +101,7 @@ final class RecordingManager: ObservableObject {
             currentSession = session
             sleepAssertion = ProcessInfo.processInfo.beginActivity(
                 options: [.userInitiated, .idleSystemSleepDisabled],
-                reason: "Mockingbird is recording a lecture"
+                reason: "Mockingbird is recording a class"
             )
             isRecording = true
             errorMessage = nil
