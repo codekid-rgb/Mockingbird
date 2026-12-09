@@ -969,7 +969,7 @@ struct MainWindow: View {
                                     .help("Jump to this point in the recording")
                                     Menu {
                                         Button("No speaker") { setSpeakerLabel(nil, for: segment, in: transcript, session: session) }
-                                        ForEach(["Instructor", "Speaker 1", "Speaker 2", "Speaker 3"], id: \.self) { name in
+                                        ForEach(Array(Set(["Instructor", "Speaker 1", "Speaker 2", "Speaker 3"] + transcript.segments.compactMap(\.speakerLabel))).sorted(), id: \.self) { name in
                                             Button(name) { setSpeakerLabel(name, for: segment, in: transcript, session: session) }
                                         }
                                         if let currentLabel = segment.speakerLabel {
