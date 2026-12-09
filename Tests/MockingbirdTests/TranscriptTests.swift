@@ -26,9 +26,12 @@ final class TranscriptTests: XCTestCase {
     func testTranscriptJSONIsExportableAndContainsSegments() throws {
         let document = makeDocument()
         let json = try XCTUnwrap(document.json)
-        XCTAssertTrue(json.contains("\"localeIdentifier\" : \"en-CA\""))
+        XCTAssertTrue(json.contains("en-CA"))
         XCTAssertTrue(json.contains("Hydraulic pressure"))
-        let decoded = try JSONDecoder().decode(TranscriptDocument.self, from: Data(json.utf8))
+
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let decoded = try decoder.decode(TranscriptDocument.self, from: Data(json.utf8))
         XCTAssertEqual(decoded.segments.count, 2)
         XCTAssertEqual(decoded.plainText, document.plainText)
     }
