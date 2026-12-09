@@ -68,6 +68,10 @@ final class SessionLibrary: ObservableObject {
         transcriptCache[session.id] = transcript
     }
 
+    func liveTranscript(for session: LectureSession) -> String? {
+        store?.loadLiveTranscript(for: session)
+    }
+
     func summary(for session: LectureSession) -> String? {
         store?.loadSummary(for: session)
     }
