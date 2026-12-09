@@ -67,7 +67,7 @@ final class AudioPlaybackManager: NSObject, ObservableObject, AVAudioPlayerDeleg
                 duration = newPlayer.duration
                 errorMessage = nil
             } catch {
-                errorMessage = "Could not open recording: \\(error.localizedDescription)"
+                errorMessage = "Could not open recording: \(error.localizedDescription)"
                 return
             }
         }
