@@ -127,6 +127,7 @@ struct MainWindow: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
+                .keyboardShortcut("n", modifiers: .command)
 
                 HStack(spacing: 8) {
                     Label("\(library.sessions.count)", systemImage: "folder")
