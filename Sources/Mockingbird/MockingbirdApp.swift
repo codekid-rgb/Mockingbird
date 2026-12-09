@@ -28,12 +28,11 @@ struct MockingbirdApp: App {
                 .environmentObject(library)
                 .environmentObject(playback)
         } label: {
-            HStack(spacing: 5) {
-                MockingbirdBrandMark(size: 16)
+            HStack(spacing: 3) {
+                MockingbirdBrandMark(size: 14)
                 Circle()
                     .fill(recorder.isRecording ? Color.red : Color.secondary)
-                    .frame(width: 7, height: 7)
-                Text("Mockingbird")
+                    .frame(width: 5, height: 5)
             }
         }
         .menuBarExtraStyle(.window)
