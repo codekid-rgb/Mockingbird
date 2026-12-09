@@ -506,9 +506,21 @@ struct MainWindow: View {
                         "Transcript not available",
                         systemImage: "text.page",
                         description: Text(session.state == .recording
-                            ? "This session is still recording."
-                            : "A transcript has not been generated for this session.")
+                            ? "This class is still recording."
+                            : "A transcript has not been generated for this class.")
                     )
+                    if recorder.isTranscribing || recorder.isPreparingSpeechAssets {
+                        ProgressView(recorder.isPreparingSpeechAssets
+                                     ? "Preparing speech recognition…"
+                                     : "Transcribing class audio…")
+                            .frame(maxWidth: .infinity)
+                    }
+                    if let status = recorder.transcriptionMessage {
+                        Text(status)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                    }
                     if session.state != .recording, library.audioURL(for: session) != nil {
                         Button {
                             recorder.retryTranscription(for: session)
@@ -516,7 +528,7 @@ struct MainWindow: View {
                             Label("Retry transcription", systemImage: "arrow.clockwise")
                         }
                         .buttonStyle(.borderedProminent)
-                        .disabled(recorder.isTranscribing)
+                        .disabled(recorder.isTranscribing || recorder.isPreparingSpeechAssets)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
