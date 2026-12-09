@@ -350,6 +350,16 @@ struct MainWindow: View {
                                 )
                             }
                             .buttonStyle(.borderedProminent)
+                            Menu {
+                                ForEach([0.75, 1.0, 1.25, 1.5, 2.0], id: \\.self) { rate in
+                                    Button(String(format: "%.2g×", rate)) {
+                                        playback.setPlaybackRate(Float(rate))
+                                    }
+                                }
+                            } label: {
+                                Label(String(format: "%.2g×", playback.playbackRate), systemImage: "speedometer")
+                            }
+                            .help("Playback speed")
                             Spacer()
                             if let message = playback.errorMessage {
                                 Text(message)
