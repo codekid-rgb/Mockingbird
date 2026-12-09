@@ -40,6 +40,7 @@ struct MainWindow: View {
     @State private var showStudyAssistant = false
     @State private var isGeneratingSummary = false
     @State private var summaryMessage: String?
+    @State private var summaryOutput = ""
     @State private var showSpeakerRename = false
     @State private var speakerRenameDraft = ""
     @State private var speakerRenameOriginalLabel: String?
@@ -467,11 +468,14 @@ struct MainWindow: View {
                         Spacer()
                         if recorder.isLiveTranscribing { ProgressView().controlSize(.mini) }
                     }
-                    Text(String(recorder.liveTranscript.suffix(3_500)))
-                        .font(.callout)
-                        .textSelection(.enabled)
-                        .lineLimit(10)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    ScrollView {
+                        Text(recorder.liveTranscript)
+                            .font(.callout)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.vertical, 2)
+                    }
+                    .frame(maxHeight: 280)
                     if let message = recorder.liveTranscriptionMessage {
                         Text(message).font(.caption2).foregroundStyle(.secondary)
                     }
@@ -1010,6 +1014,25 @@ struct MainWindow: View {
                     .background(.background, in: RoundedRectangle(cornerRadius: 12))
                     .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.quaternary))
                 }
+            } else if session.state == .recording,
+                      let liveText = library.liveTranscript(for: session),
+                      !liveText.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("Live transcript", systemImage: "waveform")
+                        .font(.headline)
+                    Text("Captions are saved continuously while this class is recording. The finalized, timestamped transcript will replace this view after recording stops.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    ScrollView {
+                        Text(liveText)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(14)
+                    }
+                    .frame(maxHeight: 520)
+                    .background(.background, in: RoundedRectangle(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.quaternary))
+                }
             } else {
                 ContentUnavailableView(
                     "Transcript not available",
@@ -1056,7 +1079,25 @@ struct MainWindow: View {
                     .disabled(library.transcript(for: session) == nil)
                 }
             }
-            if let summary = library.summary(for: session) {
+            if isGeneratingSummary {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text(summaryMessage ?? "Generating summary…")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    ScrollView {
+                        Text(summaryOutput.isEmpty ? "Waiting for the first response from the local model…" : summaryOutput)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(16)
+                    }
+                    .frame(minHeight: 180, maxHeight: 560)
+                    .background(.background, in: RoundedRectangle(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.quaternary))
+                }
+            } else if let summary = library.summary(for: session) {
                 HStack {
                     Spacer()
                     ShareLink(item: summary) {
@@ -1094,15 +1135,21 @@ struct MainWindow: View {
     private func generateSummary(for session: LectureSession) {
         guard let transcript = library.transcript(for: session), !isGeneratingSummary else { return }
         isGeneratingSummary = true
-        summaryMessage = "Sending transcript to the local model…"
+        summaryOutput = ""
+        summaryMessage = "Connecting to the local model…"
         Task {
             do {
                 let summary = try await LocalLanguageModelService().summarize(
                     transcript.plainText,
                     title: session.title,
-                    subject: session.subject
+                    subject: session.subject,
+                    onUpdate: { status, output in
+                        summaryMessage = status
+                        summaryOutput = output
+                    }
                 )
                 try library.saveSummary(summary, for: session)
+                summaryOutput = summary
                 summaryMessage = "Saved locally as summary.md."
             } catch {
                 summaryMessage = "\(error.localizedDescription) Check that Ollama is running and the configured model is installed."
@@ -1161,6 +1208,7 @@ struct MainWindow: View {
             metadataMessage = nil
             notesMessage = nil
             summaryMessage = nil
+            summaryOutput = ""
             return
         }
         editedTitle = session.title
@@ -1169,6 +1217,7 @@ struct MainWindow: View {
         metadataMessage = nil
         notesMessage = nil
         summaryMessage = nil
+        summaryOutput = ""
     }
 
     private func deletePendingSession() {
