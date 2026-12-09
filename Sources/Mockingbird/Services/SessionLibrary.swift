@@ -7,6 +7,7 @@ final class SessionLibrary: ObservableObject {
     @Published var storageError: String?
 
     private let store: SessionStore?
+    private var transcriptCache: [UUID: TranscriptDocument] = [:]
 
     init() {
         do {
@@ -20,6 +21,7 @@ final class SessionLibrary: ObservableObject {
     func refresh() {
         guard let store else { return }
         sessions = store.loadAll()
+        transcriptCache.removeAll(keepingCapacity: true)
     }
 
     func update(_ session: LectureSession) throws {
@@ -31,7 +33,10 @@ final class SessionLibrary: ObservableObject {
     }
 
     func transcript(for session: LectureSession) -> TranscriptDocument? {
-        store?.loadTranscript(for: session)
+        if let cached = transcriptCache[session.id] { return cached }
+        guard let loaded = store?.loadTranscript(for: session) else { return nil }
+        transcriptCache[session.id] = loaded
+        return loaded
     }
 
     func audioURL(for session: LectureSession) -> URL? {
