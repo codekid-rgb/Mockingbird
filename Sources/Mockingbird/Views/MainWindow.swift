@@ -1014,13 +1014,14 @@ struct MainWindow: View {
                     .background(.background, in: RoundedRectangle(cornerRadius: 12))
                     .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.quaternary))
                 }
-            } else if session.state == .recording,
-                      let liveText = library.liveTranscript(for: session),
+            } else if let liveText = library.liveTranscript(for: session),
                       !liveText.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     Label("Live transcript", systemImage: "waveform")
                         .font(.headline)
-                    Text("Captions are saved continuously while this class is recording. The finalized, timestamped transcript will replace this view after recording stops.")
+                    Text(session.state == .recording
+                         ? "Captions are saved continuously while this class is recording. The finalized, timestamped transcript will replace this view after recording stops."
+                         : "These live captions remain available while the finalized, timestamped transcript is being prepared.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     ScrollView {
