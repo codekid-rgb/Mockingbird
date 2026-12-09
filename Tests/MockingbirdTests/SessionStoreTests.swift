@@ -26,6 +26,25 @@ final class SessionStoreTests: XCTestCase {
         XCTAssertEqual(store.loadNotes(for: session), "# Key ideas\n\nPump displacement matters.")
     }
 
+    func testDeletingSessionRemovesItsEntireDirectory() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("MockingbirdTests-\\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let store = try SessionStore(rootURL: root)
+        let session = LectureSession(title: "Delete me")
+        try store.write(session)
+        try store.writeNotes("Private notes", for: session)
+
+        let directory = store.directory(for: session)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: directory.path))
+
+        try store.delete(session)
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: directory.path))
+        XCTAssertTrue(store.loadAll().isEmpty)
+    }
+
     func testNotesDefaultToEmptyForSessionsWithoutNotes() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("MockingbirdTests-\(UUID().uuidString)", isDirectory: true)
