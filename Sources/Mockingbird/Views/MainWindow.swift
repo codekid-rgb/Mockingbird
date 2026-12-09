@@ -724,6 +724,20 @@ struct MainWindow: View {
                 }
                 .buttonStyle(.borderedProminent)
 
+                Button {
+                    playback.seek(to: max(0, playback.currentTime - 15), in: audioURL)
+                } label: {
+                    Image(systemName: "gobackward.15")
+                }
+                .help("Back 15 seconds")
+
+                Button {
+                    playback.seek(to: min(playback.duration, playback.currentTime + 30), in: audioURL)
+                } label: {
+                    Image(systemName: "goforward.30")
+                }
+                .help("Forward 30 seconds")
+
                 Menu {
                     ForEach([0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0], id: \.self) { rate in
                         Button(String(format: "%.2g×", rate)) {
@@ -866,7 +880,7 @@ struct MainWindow: View {
                                 HStack(alignment: .top, spacing: 14) {
                                     Button(Self.timestamp(segment.startSeconds)) {
                                         if let audioURL = library.audioURL(for: session) {
-                                            playback.seek(to: segment.startSeconds, in: audioURL)
+                                            playback.play(from: segment.startSeconds, in: audioURL)
                                         }
                                     }
                                     .buttonStyle(.plain)
