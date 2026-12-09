@@ -270,7 +270,7 @@ final class RecordingManager: ObservableObject {
                     try store.writeTranscript(diarized, for: session)
                     diarizationMessage = "Speaker labels added. Review and rename them in the transcript."
                 } catch {
-                    diarizationMessage = "Speaker diarization failed; the transcript is still saved. \\(error.localizedDescription)"
+                    diarizationMessage = "Speaker diarization failed; the transcript is still saved. \(error.localizedDescription)"
                 }
                 isDiarizing = false
             }
