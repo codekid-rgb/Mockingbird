@@ -60,7 +60,7 @@ All class data is stored locally under:
 
 `~/Library/Application Support/Mockingbird/Sessions/`
 
-Each class has its own folder containing the original audio, metadata, transcript files (when available), and editable `notes.md`. No audio is uploaded. The app shows a persistent red recording indicator in the menu bar while capture is active.
+Each class has its own folder containing the original audio, metadata, transcript files (when available), editable `notes.md`, and generated `summary.md` files. Original audio is never sent to the language model. Summary generation sends transcript text to the model endpoint you configured; cross-class Q&A sends only the retrieved transcript and note excerpts. If you configure a server on another computer, that text travels over your network to that machine. The app shows a persistent red recording indicator in the menu bar while capture is active.
 
 Recording must only be used where permitted by applicable law, school policy, and the people involved. Mockingbird relies on macOS microphone permission and does not add a separate per-class confirmation prompt.
 
@@ -69,5 +69,5 @@ Recording must only be used where permitted by applicable law, school policy, an
 1. Recording reliability and recoverable data come before AI features.
 2. Original captured audio and original transcription are preserved separately from AI-generated notes.
 3. AI-generated interpretations and uncertain material must be distinguishable from verbatim class content.
-4. Models run locally; model assets are installed before offline use.
+4. Language models run on this Mac or a private-LAN inference host configured by the user.
 5. Notes are ordinary Markdown and remain usable without Mockingbird.
