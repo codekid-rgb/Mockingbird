@@ -30,6 +30,6 @@ struct LectureSession: Codable, Identifiable, Hashable {
     var folderName: String {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd_HHmmss"
-        return formatter.string(from: startedAt) + "_" + id.uuidString.prefix(8)
+        return formatter.string(from: startedAt) + "_" + String(id.uuidString.prefix(8))
     }
 }
