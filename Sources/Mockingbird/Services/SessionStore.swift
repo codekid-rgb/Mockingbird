@@ -44,6 +44,20 @@ struct SessionStore {
         )
     }
 
+    func notesURL(for session: LectureSession) -> URL {
+        directory(for: session).appendingPathComponent("notes.md")
+    }
+
+    func writeNotes(_ notes: String, for session: LectureSession) throws {
+        let directory = directory(for: session)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try notes.write(to: notesURL(for: session), atomically: true, encoding: .utf8)
+    }
+
+    func loadNotes(for session: LectureSession) -> String {
+        (try? String(contentsOf: notesURL(for: session), encoding: .utf8)) ?? ""
+    }
+
     func loadTranscript(for session: LectureSession) -> TranscriptDocument? {
         let url = directory(for: session).appendingPathComponent("transcript.json")
         guard let data = try? Data(contentsOf: url) else { return nil }
