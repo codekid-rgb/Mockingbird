@@ -5,12 +5,15 @@ import Speech
 final class LiveTranscriptionService {
     enum ServiceError: LocalizedError {
         case unavailable
+        case authorizationDenied
         case onDeviceRecognitionUnavailable
 
         var errorDescription: String? {
             switch self {
             case .unavailable:
                 return "Live speech recognition is unavailable for the selected language."
+            case .authorizationDenied:
+                return "Speech Recognition permission is disabled. Recording will continue without live captions."
             case .onDeviceRecognitionUnavailable:
                 return "This language or Mac does not support on-device live recognition. Recording will continue normally."
             }
@@ -22,6 +25,9 @@ final class LiveTranscriptionService {
     private var task: SFSpeechRecognitionTask?
 
     func start(localeIdentifier: String, onUpdate: @escaping (String, Bool, String?) -> Void) throws {
+        guard SFSpeechRecognizer.authorizationStatus() == .authorized else {
+            throw ServiceError.authorizationDenied
+        }
         guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: localeIdentifier)),
               recognizer.isAvailable else {
             throw ServiceError.unavailable
