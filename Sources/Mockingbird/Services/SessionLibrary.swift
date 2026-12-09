@@ -8,6 +8,7 @@ final class SessionLibrary: ObservableObject {
 
     private let store: SessionStore?
     private var transcriptCache: [UUID: TranscriptDocument] = [:]
+    private var notesCache: [UUID: String] = [:]
 
     init() {
         do {
@@ -22,6 +23,7 @@ final class SessionLibrary: ObservableObject {
         guard let store else { return }
         sessions = store.loadAll()
         transcriptCache.removeAll(keepingCapacity: true)
+        notesCache.removeAll(keepingCapacity: true)
     }
 
     func update(_ session: LectureSession) throws {
@@ -33,12 +35,16 @@ final class SessionLibrary: ObservableObject {
     }
 
     func notes(for session: LectureSession) -> String {
-        store?.loadNotes(for: session) ?? ""
+        if let cached = notesCache[session.id] { return cached }
+        let loaded = store?.loadNotes(for: session) ?? ""
+        notesCache[session.id] = loaded
+        return loaded
     }
 
     func saveNotes(_ notes: String, for session: LectureSession) throws {
         guard let store else { throw LibraryError.storageUnavailable }
         try store.writeNotes(notes, for: session)
+        notesCache[session.id] = notes
     }
 
     func transcript(for session: LectureSession) -> TranscriptDocument? {
