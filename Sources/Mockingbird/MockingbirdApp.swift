@@ -26,6 +26,7 @@ struct MockingbirdApp: App {
             MenuBarPanel()
                 .environmentObject(recorder)
                 .environmentObject(library)
+                .environmentObject(playback)
         } label: {
             HStack(spacing: 5) {
                 Circle()
