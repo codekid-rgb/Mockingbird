@@ -138,7 +138,7 @@ final class RecordingManager: ObservableObject {
                             do {
                                 try store.writeLiveTranscript(text, for: session)
                             } catch {
-                                self.liveTranscriptionMessage = "Live captions are visible, but could not be saved: \\(error.localizedDescription)"
+                                self.liveTranscriptionMessage = "Live captions are visible, but could not be saved: \(error.localizedDescription)"
                             }
                         }
                         if isFinal {
