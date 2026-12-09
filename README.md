@@ -38,7 +38,7 @@ All session data is stored locally under:
 
 A session stores its audio and metadata locally. No audio is uploaded. The app shows a persistent red recording indicator in the menu bar while capture is active.
 
-Recording must only be used where permitted by applicable law, school policy, and the people involved. A one-time recording-responsibility notice is planned; Mockingbird does not interrupt every session with a confirmation dialog.
+Recording must only be used where permitted by applicable law, school policy, and the people involved. Mockingbird relies on macOS microphone permission and does not add a separate per-class confirmation prompt.
 
 ## Design principles
 
