@@ -1,0 +1,1 @@
+Temporary pull-request CI trigger for validating the macOS 26 Swift build. This file is not part of the application.
