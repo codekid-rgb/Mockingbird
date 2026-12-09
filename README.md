@@ -15,7 +15,7 @@ A local-first macOS class companion. Mockingbird records permitted classes, tran
 - Editable class metadata and Markdown notes.
 - Timestamped transcript segments; selecting a timestamp starts playback at that point.
 - Automatic local speaker diarization runs after transcription using FluidAudio's Core ML pipeline; detected speaker labels can be corrected per transcript segment.
-- Local OpenAI-compatible inference integration (llama.cpp or Ollama) for class summaries and cross-class question answering. Configure the endpoint and model in Settings; no hosted AI service is used.
+- Local OpenAI-compatible inference integration (llama.cpp or Ollama) for class summaries and cross-class question answering. Configure the endpoint and model in Settings; no hosted AI service is required, and requests are sent only to the endpoint you configure.
 - Cross-class Q&A retrieves relevant excerpts from saved transcripts and notes and asks the local model to answer with class/date/timestamp citations. It reports when the library has no matching excerpts.
 - In-app audio playback, seekable timeline, 15-second rewind, 30-second skip, and playback rates from 0.5× to 2×.
 - Transcript search, Markdown/JSON/plain-text transcript export, summary and notes export, and original audio export.
