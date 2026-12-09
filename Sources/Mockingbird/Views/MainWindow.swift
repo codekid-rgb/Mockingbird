@@ -90,6 +90,12 @@ struct MainWindow: View {
             playback.stop()
             loadSessionDraft()
         }
+        .onChange(of: recorder.currentSession?.id) { _, sessionID in
+            if sessionID != nil {
+                title = ""
+                subject = ""
+            }
+        }
         .onChange(of: recorder.isTranscribing) { _, isTranscribing in
             if !isTranscribing { library.refresh() }
         }
