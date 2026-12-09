@@ -7,6 +7,9 @@ struct MainWindow: View {
     @State private var subject = ""
     @State private var searchText = ""
     @State private var selectedSessionID: UUID?
+    @State private var editedTitle = ""
+    @State private var editedSubject = ""
+    @State private var metadataMessage: String?
 
     private var filteredSessions: [LectureSession] {
         guard !searchText.isEmpty else { return library.sessions }
@@ -60,6 +63,24 @@ struct MainWindow: View {
                 selectedSessionID = library.sessions.first?.id
             }
         }
+        .onChange(of: selectedSessionID) { _, _ in
+            loadMetadataDraft()
+        }
+        .onChange(of: recorder.isTranscribing) { _, isTranscribing in
+            if !isTranscribing { library.refresh() }
+        }
+    }
+
+    private func loadMetadataDraft() {
+        guard let session = selectedSession else {
+            editedTitle = ""
+            editedSubject = ""
+            metadataMessage = nil
+            return
+        }
+        editedTitle = session.title
+        editedSubject = session.subject
+        metadataMessage = nil
     }
 
     private var recordingHome: some View {
@@ -171,6 +192,51 @@ struct MainWindow: View {
                 }
             }
 
+            GroupBox("Lecture details") {
+                VStack(alignment: .leading, spacing: 10) {
+                    TextField("Lecture title", text: $editedTitle)
+                    TextField("Subject", text: $editedSubject)
+                    HStack {
+                        Text("Recorded")
+                        Spacer()
+                        Text(session.startedAt.formatted(date: .long, time: .shortened))
+                            .foregroundStyle(.secondary)
+                    }
+                    if let endedAt = session.endedAt {
+                        HStack {
+                            Text("Duration")
+                            Spacer()
+                            Text(Self.duration(from: session.startedAt, to: endedAt))
+                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+                        }
+                    }
+                    HStack {
+                        Spacer()
+                        if let metadataMessage {
+                            Text(metadataMessage)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Button("Save details") {
+                            var updated = session
+                            updated.title = editedTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+                            updated.subject = editedSubject.trimmingCharacters(in: .whitespacesAndNewlines)
+                            if updated.title.isEmpty { updated.title = "Untitled lecture" }
+                            if updated.subject.isEmpty { updated.subject = "Unsorted" }
+                            do {
+                                try library.update(updated)
+                                metadataMessage = "Saved"
+                            } catch {
+                                metadataMessage = "Could not save: \(error.localizedDescription)"
+                            }
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                }
+                .textFieldStyle(.roundedBorder)
+            }
+
             Divider()
 
             if let transcript = library.transcript(for: session) {
@@ -222,5 +288,15 @@ struct MainWindow: View {
         return hours > 0
             ? String(format: "%02d:%02d:%02d", hours, minutes, remainder)
             : String(format: "%02d:%02d", minutes, remainder)
+    }
+
+    private static func duration(from start: Date, to end: Date) -> String {
+        let total = max(0, Int(end.timeIntervalSince(start)))
+        let hours = total / 3_600
+        let minutes = (total % 3_600) / 60
+        let seconds = total % 60
+        return hours > 0
+            ? String(format: "%d hr %02d min", hours, minutes)
+            : String(format: "%d min %02d sec", minutes, seconds)
     }
 }
