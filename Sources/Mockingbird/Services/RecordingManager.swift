@@ -35,6 +35,7 @@ final class RecordingManager: ObservableObject {
     private var sleepAssertion: NSObjectProtocol?
     private var audioWriteMonitor: AudioWriteMonitor?
     private var liveTranscriptionService: LiveTranscriptionService?
+    private var liveCaptionSession: LectureSession?
 
     init() {
         transcriptionLocaleIdentifier = UserDefaults.standard.string(forKey: "transcriptionLocaleIdentifier") ?? "en-CA"
@@ -126,6 +127,7 @@ final class RecordingManager: ObservableObject {
             let file = try AVAudioFile(forWriting: fileURL, settings: format.settings)
             let writeMonitor = AudioWriteMonitor()
             let liveService = LiveTranscriptionService()
+            liveCaptionSession = session
             do {
                 try liveService.start(localeIdentifier: transcriptionLocaleIdentifier) { [weak self] text, isFinal, failure in
                     guard let self else { return }
@@ -135,10 +137,13 @@ final class RecordingManager: ObservableObject {
                     } else {
                         if !text.isEmpty {
                             self.liveTranscript = text
-                            do {
-                                try store.writeLiveTranscript(text, for: session)
-                            } catch {
-                                self.liveTranscriptionMessage = "Live captions are visible, but could not be saved: \(error.localizedDescription)"
+                            if let activeSession = self.liveCaptionSession,
+                               let sessionStore = self.store {
+                                do {
+                                    try sessionStore.writeLiveTranscript(text, for: activeSession)
+                                } catch {
+                                    self.liveTranscriptionMessage = "Live captions are visible, but could not be saved: \(error.localizedDescription)"
+                                }
                             }
                         }
                         if isFinal {
