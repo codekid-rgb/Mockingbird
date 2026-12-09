@@ -123,7 +123,7 @@ final class RecordingManager: ObservableObject {
                     guard let self else { return }
                     if let failure {
                         self.isLiveTranscribing = false
-                        self.liveTranscriptionMessage = "Live captions stopped: \\(failure)"
+                        self.liveTranscriptionMessage = "Live captions stopped: \(failure)"
                     } else {
                         if !text.isEmpty { self.liveTranscript = text }
                         if isFinal {
